@@ -35,4 +35,5 @@ cache_zsh_completion() {
 # Carapace owns commands covered by its specs, so cache only local exceptions.
 cache_zsh_completion codex "$XDG_DATA_HOME/mise/installs/codex/latest/bin/codex" completion zsh
 cache_zsh_completion herdr "$commands[herdr]" completion zsh
+cache_zsh_completion mise "$commands[mise]" completion zsh
 unfunction cache_zsh_completion
