@@ -677,6 +677,27 @@
       changed_when: "'changed' in server_lan_zone.stdout"
       when: p == 'server'
 
+    # Tailscale finds the ER707's UPnP via SSDP multicast; the gateway's unicast
+    # reply doesn't match that conntrack entry, so lan0's public zone rejected it
+    # and every remote peer fell back to DERP.
+    - name: Accept the gateway's UPnP replies in firewalld (server)
+      ansible.builtin.shell: |
+        set -eu
+        rule='rule family="ipv4" source address="192.168.0.1" source-port port="1900" protocol="udp" accept'
+        changed=
+        if ! firewall-cmd --permanent --zone=public --query-rich-rule="$rule" >/dev/null; then
+          firewall-cmd --permanent --zone=public --add-rich-rule="$rule" >/dev/null
+          changed=1
+        fi
+        if ! firewall-cmd --zone=public --query-rich-rule="$rule" >/dev/null; then
+          firewall-cmd --zone=public --add-rich-rule="$rule" >/dev/null
+          changed=1
+        fi
+        [ -z "$changed" ] || echo changed
+      register: gateway_upnp_rule
+      changed_when: "'changed' in gateway_upnp_rule.stdout"
+      when: p == 'server'
+
     # Arch's firewalld.service is Type=simple, so After=firewalld.service does not
     # wait for it to be ready. When both restart together (Cockpit's post-update
     # service restart) dockerd starts first, its bridges get no firewalld zone, and
