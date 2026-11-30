@@ -677,16 +677,24 @@
       changed_when: "'changed' in server_lan_zone.stdout"
       when: p == 'server'
 
-    # Tailscale finds the ER707's UPnP via SSDP multicast; the gateway's unicast
-    # reply doesn't match that conntrack entry, so lan0's public zone rejected it.
+    # Tailscale finds the ER707's UPnP via SSDP multicast; the gateway answers
+    # from a random source port (not 1900), which matches no conntrack entry, so
+    # the public zone rejected it. Hence any UDP from the gateway, not port 1900.
     # Peers behind hard NAT (FC office) then need unsolicited UDP to tailscaled's
     # --port (41641, /etc/default/tailscaled) through that mapping. Without both,
     # every remote peer falls back to DERP.
     - name: Let remote Tailscale peers connect directly through firewalld (server)
       ansible.builtin.shell: |
         set -eu
-        rule='rule family="ipv4" source address="192.168.0.1" source-port port="1900" protocol="udp" accept'
+        rule='rule family="ipv4" source address="192.168.0.1" protocol value="udp" accept'
+        stale='rule family="ipv4" source address="192.168.0.1" source-port port="1900" protocol="udp" accept'
         changed=
+        for o in --permanent ""; do
+          if firewall-cmd $o --zone=public --query-rich-rule="$stale" >/dev/null; then
+            firewall-cmd $o --zone=public --remove-rich-rule="$stale" >/dev/null
+            changed=1
+          fi
+        done
         if ! firewall-cmd --permanent --zone=public --query-port=41641/udp >/dev/null; then
           firewall-cmd --permanent --zone=public --add-port=41641/udp >/dev/null
           changed=1
