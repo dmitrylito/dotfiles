@@ -18,7 +18,9 @@ flutter = "latest"
 {{ end -}}
 gcloud = "latest"
 gh = "latest"
+{{ if eq (.profile | lower) "server" -}}
 just = "latest"
+{{ end -}}
 node = "26"
 "npm:@hubspot/cli" = "latest"
 "npm:pyright" = "latest"
