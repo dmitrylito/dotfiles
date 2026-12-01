@@ -1,4 +1,5 @@
 require("config.remote_clipboard").setup()
+require("config.herdr_nav").setup()
 
 -- LazyVim leaves this empty over SSH; remote_clipboard routes it through OSC 52.
 vim.opt.clipboard = "unnamedplus"
