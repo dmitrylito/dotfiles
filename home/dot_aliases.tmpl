@@ -51,7 +51,11 @@ alias dvsr="docker-volume-snapshot restore $HOME/Projects/fleetchaser/tmp/docker
 {{- end }}
 
 if command -v brew >/dev/null; then
-  alias buu="brew update && brew upgrade"
+  if command -v mise >/dev/null; then
+    alias buu="brew update && brew upgrade --yes && mise upgrade --yes"
+  else
+    alias buu="brew update && brew upgrade --yes"
+  fi
 fi
 
 # Claude Code sets CLAUDECODE in its shells: agents get the real cat and ls, whose
