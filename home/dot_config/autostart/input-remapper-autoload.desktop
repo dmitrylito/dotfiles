@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Exec=bash -c "$HOME/.local/bin/input-remapper-control --command stop-all && $HOME/.local/bin/input-remapper-control --command autoload"
+Name=input-remapper-autoload
+Icon=input-remapper
+Comment=Overrides /etc/xdg/autostart: user systemd PATH puts mise shims before /usr/bin, so call the wrapper that pins /usr/bin/python3
