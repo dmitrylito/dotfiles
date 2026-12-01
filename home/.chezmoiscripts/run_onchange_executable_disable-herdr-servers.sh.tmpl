@@ -1,0 +1,25 @@
+{{- if eq .chezmoi.os "linux" -}}
+#!/bin/sh
+# Stop and remove the herdr server units; only herdr-core runs on these machines now.
+# herdr-bg-status-replay and herdr-tab-titles talk to herdr-core (`hc`) and stay.
+#
+# Usage: not run by hand. chezmoi runs it once per machine during `apply`.
+#        No-ops without a reachable systemd user manager.
+set -eu
+
+command -v systemctl >/dev/null 2>&1 || exit 0
+systemctl --user show-environment >/dev/null 2>&1 || {
+	echo "disable-herdr-servers: no systemd user manager reachable, skipping"
+	exit 0
+}
+
+units="herdr-agent-tabs.service herdr-agents.service herdr-server.service"
+systemctl --user disable --now $units 2>/dev/null || true
+cd "$HOME/.config/systemd/user"
+rm -f herdr-agent-tabs.service herdr-agents.service herdr-server.service \
+	graphical-session.target.wants/herdr-server.service \
+	default.target.wants/herdr-agents.service default.target.wants/herdr-agent-tabs.service
+rm -f "$HOME/.local/bin/herdr-agent-tabs"
+systemctl --user daemon-reload
+echo "disable-herdr-servers: stopped and removed $units"
+{{ end -}}

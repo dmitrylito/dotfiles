@@ -103,7 +103,7 @@ def validate_case(profile, work, hostname, staged, scratch, base_env, age):
         for target in (".config/systemd/user/moshi-reguard.service", ".config/voxtype/config.toml",
                        ".config/opencode/opencode.json", ".config/chromium/NativeMessagingHosts/dev.dmitrylito.window_time.json"):
             assert target not in state, f"{label}: {target}"
-        for target in (".zshrc", ".config/herdr/config.toml", ".config/systemd/user/herdr-server.service",
+        for target in (".zshrc", ".config/herdr/config.toml",
                        ".local/bin/moshi-hook-claude-guard", ".config/nvim/init.lua", ".config/git/config"):
             assert target in state, f"{label}: {target}"
     assert (".config/hypr/hyprland.lua" in state) == (profile == "omarchy"), label
