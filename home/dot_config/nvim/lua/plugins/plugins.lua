@@ -42,24 +42,14 @@ return {
     },
   },
 
-  { "folke/lazy.nvim", version = false },
-
   {
     "LazyVim/LazyVim",
-    version = false,
     opts = {
       news = {
         lazyvim = false,
         neovim = false,
       },
     },
-  },
-
-  {
-    "MagicDuck/grug-far.nvim",
-    config = function()
-      require("grug-far").setup({})
-    end,
   },
 
   {

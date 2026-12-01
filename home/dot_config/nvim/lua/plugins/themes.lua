@@ -1,16 +1,16 @@
+-- Fallback for hosts without Omarchy. On Omarchy, lua/plugins/theme.lua (a symlink
+-- to the current Omarchy theme) loads after this file and sets the colorscheme.
 return {
   {
     "folke/tokyonight.nvim",
-    style = "night",
     opts = {
+      style = "night",
       transparent = true,
       styles = {
         sidebars = "transparent",
         floats = "transparent",
         functions = {},
       },
-      -- disable italic for functions
-      auto_integrations = true,
       on_colors = function(colors)
         colors.hint = colors.orange
         colors.error = "#ff0000"
@@ -28,18 +28,13 @@ return {
     name = "catppuccin",
     priority = 1000,
     opts = {
-      flavour = "mocha", -- latte, frappe, macchiato, mocha
-      transparent_background = true, -- disables setting the background color.
+      flavour = "mocha",
+      transparent_background = true,
       float = {
-        transparent = true, -- enable transparent floating windows
-        solid = true, -- use solid styling for floating windows, see |winborder|
+        transparent = true,
+        solid = true,
       },
-      integrations = {
-        -- For more plugins integrations please scroll down (
-        "folke/snacks.nvim",
-        "kdheepack/lazygit.nvim",
-      },
-      auto_integrations = false,
+      auto_integrations = true,
       on_colors = function(colors)
         colors.hint = colors.orange
         colors.error = "#ff0000"

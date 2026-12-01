@@ -67,11 +67,6 @@ return {
           end,
         },
       },
-      setup = {
-        copilot = function()
-          vim.lsp.inline_completion.enable(true)
-        end,
-      },
     },
   },
   {

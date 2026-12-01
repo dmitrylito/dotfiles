@@ -18,3 +18,12 @@ vim.api.nvim_create_autocmd("TermOpen", {
     vim.keymap.set("t", "<ScrollWheelDown>", [[<C-\><C-o><ScrollWheelDown>]], { buffer = args.buf, silent = true })
   end,
 })
+
+-- Reload buffers that agents rewrite on disk. LazyVim only checks on focus and
+-- terminal events; this also catches edits while Neovim keeps focus.
+local reload_timer = vim.uv.new_timer()
+reload_timer:start(1000, 1000, vim.schedule_wrap(function()
+  if vim.api.nvim_get_mode().mode == "n" and vim.fn.getcmdwintype() == "" then
+    vim.cmd("silent! checktime")
+  end
+end))

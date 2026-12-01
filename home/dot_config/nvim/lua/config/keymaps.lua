@@ -38,13 +38,6 @@ if vim.g.vscode then
   vim.keymap.set("n", "<leader>t", function()
     vscode.action("workbench.action.terminal.toggleTerminal")
   end)
-  -- Terminal Neovim only
 else
-  vim.keymap.set("i", "<M-n>", function()
-    vim.lsp.inline_completion.select()
-  end, { desc = "Next Inline Suggestion" })
-
-  vim.keymap.set("i", "<M-p>", function()
-    vim.lsp.inline_completion.select({ count = -1 })
-  end, { desc = "Previous Inline Suggestion" })
+  require("config.agent_follow").toggle():map("<leader>aF")
 end

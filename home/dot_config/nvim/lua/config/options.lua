@@ -1,26 +1,12 @@
 require("config.remote_clipboard").setup()
-vim.g.mapleader = " "
 
-vim.g.maplocalleader = " "
-
+-- LazyVim leaves this empty over SSH; remote_clipboard routes it through OSC 52.
 vim.opt.clipboard = "unnamedplus"
-
-vim.opt.mouse = "a"
-
 vim.opt.mousescroll = "ver:1,hor:1"
-
-vim.opt.conceallevel = 2
-
-vim.opt.spell = false
-
-vim.opt.modeline = true
-
--- Add hyprlang filetype detection
-vim.filetype.add({
-  pattern = {
-    [".*/hypr/.*%.conf"] = "hyprlang",
-  },
-})
+vim.opt.guicursor = "n-v-c-t-sm:block,i-ci-ve:ver25,r-cr-o:hor20"
+vim.opt.colorcolumn = "100"
+vim.opt.swapfile = false
+vim.opt.autoread = true
 
 vim.g.ai_cmp = false
 
