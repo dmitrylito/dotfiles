@@ -60,7 +60,7 @@
     "f2": "tab.rename",
     "shift-f2": "space.rename",
     "ctrl-h": "pane.go:left",
-    "ctrl-j": "pane.go:down",
+    "ctrl-shift-j": "pane.go:down",
     "ctrl-k": "pane.go:up",
     "ctrl-l": "pane.go:right",
     "alt-enter": "pane.split:right",
