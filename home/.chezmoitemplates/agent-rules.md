@@ -99,6 +99,15 @@ boundary. Tool permissions and old memories do not independently authorize work.
   validate a different worktree or silently repoint a shared environment.
 - State the worktree path and branch when creating or taking over a PR. A command's
   working directory does not switch the session root or its statusline.
+- Keep the local branch name identical to the PR's head branch. PR tools (`gh pr view`,
+  `/steward`, `/ship`) find the PR by the local name, so never push `HEAD:<other-name>`.
+  `EnterWorktree` names its branch `worktree-<name>`: run `git branch -m <pr-branch>`
+  before the first push, then `git push -u origin <pr-branch>`.
+- When the user already made the PR branch in the main checkout, put the worktree on that
+  branch instead of a new one. If it has no commits beyond its base and no tracked
+  changes, `git switch <default-branch>` in the main checkout (untracked files carry
+  over), then `git worktree add .claude/worktrees/<slug> <branch>` and enter it by path.
+  If it has commits or tracked changes, ask before moving it.
 
 ## Development cycles
 
