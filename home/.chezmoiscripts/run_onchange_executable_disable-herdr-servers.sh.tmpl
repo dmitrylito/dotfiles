@@ -14,7 +14,9 @@ systemctl --user show-environment >/dev/null 2>&1 || {
 }
 
 units="herdr-agent-tabs.service herdr-agents.service herdr-server.service"
-systemctl --user disable --now $units 2>/dev/null || true
+for unit in $units; do
+	systemctl --user disable --now "$unit" 2>/dev/null || systemctl --user stop "$unit" 2>/dev/null || true
+done
 cd "$HOME/.config/systemd/user"
 rm -f herdr-agent-tabs.service herdr-agents.service herdr-server.service \
 	graphical-session.target.wants/herdr-server.service \
