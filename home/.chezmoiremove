@@ -1,0 +1,20 @@
+# Targets dropped from source that every machine should delete on apply.
+# Interpreted as a template. Ignored targets (.chezmoiignore) are never removed.
+.config/aerospace
+.config/borders
+.config/sketchybar
+.config/yazi
+.config/ghostty/themes/catppuccin-mocha.conf
+.config/systemd/user/voxtype.service.d/stream-dump.conf
+.config/herdr-app/mods/nvim-nav
+.config/nvim/.neoconf.json
+.config/nvim/lua/config/herdr_nav.lua
+.config/nvim/lua/plugins/yazi.lua
+.config/nvim/plugin/after/transparency.lua
+.config/containers/systemd/scrypted.container
+.local/bin/claude-prune-agents
+.local/bin/rff
+.local/bin/import-db-fast
+.local/bin/lid-guard
+.remember/config.json
+Library/LaunchAgents/com.dmitrylito.lid-guard.plist
