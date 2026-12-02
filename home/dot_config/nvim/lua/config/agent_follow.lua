@@ -16,8 +16,12 @@ local FLASH_MS = 2000
 local ns = vim.api.nvim_create_namespace("agent_follow")
 local state = { timer = nil, root = nil, since = 0, busy = false, snap = {} }
 
-local function index_lines(root, rel)
-  local res = vim.system({ "git", "-C", root, "show", ":" .. rel }, { text = true }):wait()
+local function index_lines(path)
+  local rel = vim.fs.relpath(state.root, path)
+  if not rel then
+    return {}
+  end
+  local res = vim.system({ "git", "-C", state.root, "show", ":" .. rel }, { text = true }):wait()
   return res.code == 0 and vim.split(res.stdout, "\n", { plain = true }) or {}
 end
 
