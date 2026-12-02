@@ -1,0 +1,32 @@
+#!/bin/bash
+# Copies the current Omarchy Neovim theme into the chezmoi source as
+# home/dot_config/nvim/lua/plugins/theme.lua, then commits and pushes it. Every
+# non-Omarchy machine (servers, mac) applies it through chezmoi-sync-listener, and
+# their omarchy-theme-hotreload.lua copy recolors running Neovims on lazy.nvim's reload.
+#
+# Run by omarchy-theme-set (`omarchy-hook theme-set <slug>`); by hand: `bash <this file>`.
+# Works in the background so theme switching never waits on git push.
+# Log: ~/.local/state/nvim-theme-sync.log
+set -u
+
+SRC="$HOME/.local/state/omarchy/current/theme/neovim.lua"
+REPO="$HOME/.local/share/chezmoi"
+REL="home/dot_config/nvim/lua/plugins/theme.lua"
+LOG="$HOME/.local/state/nvim-theme-sync.log"
+
+[[ -f $SRC && -d $REPO/.git ]] || exit 0
+cmp -s "$SRC" "$REPO/$REL" && exit 0
+
+(
+  exec 9>"/tmp/chezmoi-git-$(id -u).lock"
+  flock -w 60 9 || { echo "$(date -Is) lock timeout"; exit 1; }
+  cp "$SRC" "$REPO/$REL"
+  git -C "$REPO" add -- "$REL"
+  git -C "$REPO" diff --cached --quiet -- "$REL" && exit 0
+  git -C "$REPO" commit -q -m "nvim: sync Omarchy theme ${1:-}" -- "$REL" || exit 1
+  git -C "$REPO" push -q 2>/dev/null \
+    || { git -C "$REPO" pull --rebase --autostash -q && git -C "$REPO" push -q; } \
+    || { git -C "$REPO" rebase --abort 2>/dev/null; echo "$(date -Is) push failed"; exit 1; }
+  echo "$(date -Is) synced ${1:-}"
+) >>"$LOG" 2>&1 </dev/null &
+disown
