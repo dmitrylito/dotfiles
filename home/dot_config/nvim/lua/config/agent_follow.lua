@@ -3,6 +3,10 @@
 -- opens it in the nearest normal window, jumps to the changed lines and flashes
 -- them. It never switches files while you are in insert/visual mode or when the
 -- target buffer has unsaved edits of yours.
+--
+-- Polling misses edits that are committed before the next tick (the chezmoi repo
+-- auto-commits every Claude Edit/Write). Claude Code's nvim-follow.sh hook covers
+-- those: it calls M.claude_edit("pre"/"post", path) over this Neovim's socket.
 local M = {}
 
 local INTERVAL_MS = 1000
