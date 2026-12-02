@@ -571,6 +571,7 @@ if isinstance(auto_mode, dict) and isinstance(auto_mode.get("allow"), list):
 current["hooks"] = enforce_moshi_hooks(current.get("hooks"), BASELINE["hooks"])
 enforce_style_hooks(current["hooks"])
 enforce_program_status_hooks(current["hooks"])
+enforce_nvim_follow_hooks(current["hooks"])
 remove_isolation_hooks(current["hooks"])
 enforce_scalars(current, ENFORCED_SCALARS)
 remove_keys(current, REMOVED_KEYS)
