@@ -22,7 +22,9 @@ return {
   {
     "coder/claudecode.nvim",
     event = "VeryLazy",
-    opts = { terminal = { provider = "none" } },
+    -- moshi-hook HTTP-probes new loopback listeners, which claudecode logs as rejected
+    -- clients ("Missing or invalid Upgrade header"). Its scan-ports setting skips this range.
+    opts = { terminal = { provider = "none" }, port_range = { min = 47100, max = 47199 } },
     keys = {
       { "<leader>ac", claude_in_herdr(), desc = "Claude (herdr pane)" },
       { "<leader>ar", claude_in_herdr({ "--resume" }), desc = "Resume Claude (herdr pane)" },
