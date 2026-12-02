@@ -31,7 +31,7 @@ return {
                 diagnosticMode = "workspace",
                 indexing = true,
                 -- Django's dynamic ORM (reverse relations, pk, custom managers)
-                -- is unresolvable by pyright; mypy (nvim-lint -> fc-mypy) is the
+                -- is unresolvable by pyright; mypy (nvim-lint -> fc-dmypy) is the
                 -- accurate Django checker. Silence pyright's false positives so
                 -- they don't bury real diagnostics across the whole workspace.
                 diagnosticSeverityOverrides = {

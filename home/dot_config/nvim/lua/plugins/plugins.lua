@@ -53,17 +53,6 @@ return {
   },
 
   {
-    "folke/sidekick.nvim",
-    opts = {
-      cli = {
-        win = {
-          config = function(terminal) end,
-        },
-      },
-    },
-  },
-
-  {
     "MeanderingProgrammer/render-markdown.nvim",
     opts = {
       latex = { enabled = false },

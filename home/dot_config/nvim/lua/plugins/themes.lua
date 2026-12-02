@@ -1,8 +1,5 @@
--- Fallback for hosts without Omarchy. On Omarchy, lua/plugins/theme.lua (a symlink
--- to the current Omarchy theme) sets the colorscheme. It sorts before this file, so
--- this one must not set a colorscheme when it exists.
-local omarchy_theme = vim.uv.fs_stat(vim.fn.stdpath("config") .. "/lua/plugins/theme.lua")
-
+-- Tweaks for the Omarchy themes that use these plugins. lua/plugins/theme.lua picks
+-- the colorscheme on every machine (Omarchy's symlink, or the synced copy elsewhere).
 return {
   {
     "folke/tokyonight.nvim",
@@ -19,10 +16,6 @@ return {
         colors.error = "#ff0000"
       end,
     },
-  },
-  {
-    "LazyVim/LazyVim",
-    opts = omarchy_theme and {} or { colorscheme = "catppuccin" },
   },
   {
     "catppuccin/nvim",
