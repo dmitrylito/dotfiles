@@ -186,7 +186,7 @@ def main():
             (binaries / name).symlink_to(path)
         (binaries / "python3").symlink_to(sys.executable)
         staged = scratch / "source"
-        shutil.copytree(SOURCE, staged, symlinks=True, ignore=shutil.ignore_patterns(".git", "__pycache__", ".antigravitycli"))
+        shutil.copytree(SOURCE, staged, symlinks=True, ignore=shutil.ignore_patterns(".git", "__pycache__"))
         found = {
             str(path.relative_to(staged)) for path in staged.rglob("*")
             if path.is_file() and (path.name.startswith("encrypted_") or path.suffix == ".age")

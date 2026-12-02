@@ -10,6 +10,7 @@
 .config/nvim/.neoconf.json
 .config/nvim/lua/config/herdr_nav.lua
 .config/nvim/lua/plugins/yazi.lua
+.config/nvim/lua/plugins/vscode.lua
 .config/nvim/plugin/after/transparency.lua
 .config/containers/systemd/scrypted.container
 .local/bin/claude-prune-agents
