@@ -436,6 +436,29 @@ def enforce_program_status_hooks(hooks):
     return hooks
 
 
+def is_nvim_follow_group(group):
+    entries = group.get("hooks") if isinstance(group, dict) else None
+    return isinstance(entries, list) and any(
+        isinstance(e, dict) and "nvim-follow.sh" in str(e.get("command", ""))
+        for e in entries
+    )
+
+
+def enforce_nvim_follow_hooks(hooks):
+    for groups in hooks.values():
+        if isinstance(groups, list):
+            groups[:] = [g for g in groups if not is_nvim_follow_group(g)]
+    for event, phase in NVIM_FOLLOW_HOOKS.items():
+        groups = hooks.get(event)
+        if not isinstance(groups, list):
+            groups = hooks[event] = []
+        groups.insert(0, {
+            "matcher": NVIM_FOLLOW_MATCHER,
+            "hooks": [{"command": NVIM_FOLLOW + phase, "timeout": 5, "type": "command"}],
+        })
+    return hooks
+
+
 def is_isolation_group(group):
     entries = group.get("hooks") if isinstance(group, dict) else None
     return isinstance(entries, list) and any(
