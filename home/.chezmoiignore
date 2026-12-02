@@ -12,8 +12,6 @@
 {{ if eq $profile "omarchy" }}
 .config/nvim/lua/plugins/theme.lua
 .config/nvim/lua/plugins/omarchy-theme-hotreload.lua
-{{ else }}
-.config/omarchy/hooks/
 {{ end }}
 
 # Auto-memory is per-machine runtime state that the memory system rewrites constantly;
