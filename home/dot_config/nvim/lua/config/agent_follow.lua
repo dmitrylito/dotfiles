@@ -116,7 +116,7 @@ local function poll()
       if best then
         state.since = best_t
         vim.schedule(function()
-          show(root, best)
+          show(root .. "/" .. best)
         end)
       end
     end
