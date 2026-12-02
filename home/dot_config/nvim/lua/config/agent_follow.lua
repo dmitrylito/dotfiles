@@ -1,4 +1,4 @@
--- Follow files that agents edit outside this Neovim. While on (<leader>aF), every
+-- Follow files that agents edit outside this Neovim. On at startup; <leader>aF toggles. Every
 -- second it finds the most recently written modified/untracked file in the git root,
 -- opens it in the nearest normal window, jumps to the changed lines and flashes
 -- them. It never switches files while you are in insert/visual mode or when the
@@ -123,13 +123,15 @@ local function poll()
   )
 end
 
-local function start()
+local function start(quiet)
   state.root = vim.fs.root(0, ".git") or vim.uv.cwd()
   state.since = os.time()
   state.snap = {}
   state.timer = vim.uv.new_timer()
   state.timer:start(INTERVAL_MS, INTERVAL_MS, poll)
-  vim.notify("Following agent edits in " .. vim.fn.fnamemodify(state.root, ":~"), vim.log.levels.INFO)
+  if not quiet then
+    vim.notify("Following agent edits in " .. vim.fn.fnamemodify(state.root, ":~"), vim.log.levels.INFO)
+  end
 end
 
 local function stop()
@@ -157,6 +159,12 @@ function M.claude_edit(phase, path)
     end)
   end
   return ""
+end
+
+function M.enable()
+  if not state.timer then
+    start(true)
+  end
 end
 
 function M.toggle()
