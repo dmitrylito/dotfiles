@@ -1,0 +1,6 @@
+{
+  "place": "none",
+  "title": "Neovim + Claude",
+  "overlay": { "kind": "popup", "frame": "none", "width": 1, "height": 1, "at": { "x": 0, "y": 0 } },
+  "palette": [{ "title": "New Neovim + Claude tab", "command": "mod.open", "args": { "name": "nvim-claude" }, "words": "nvim claude editor split" }]
+}
