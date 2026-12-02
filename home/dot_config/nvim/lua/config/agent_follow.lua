@@ -65,7 +65,7 @@ local function show(path)
   if not ok then
     return
   end
-  local old = state.snap[path] or index_lines(root, rel)
+  local old = state.snap[path] or index_lines(path)
   state.snap[path] = new
 
   vim.api.nvim_win_call(win, function()
