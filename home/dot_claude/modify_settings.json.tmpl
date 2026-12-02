@@ -76,6 +76,10 @@ PROGRAM_STATUS_HOOKS = {
     "SessionEnd": [(None, "clear")],
 }
 
+NVIM_FOLLOW = "sh '" + HOME + "/.claude/hooks/nvim-follow.sh' "
+NVIM_FOLLOW_MATCHER = "Edit|Write|MultiEdit|NotebookEdit"
+NVIM_FOLLOW_HOOKS = {"PreToolUse": "pre", "PostToolUse": "post"}
+
 BASELINE = {
     "agentPushNotifEnabled": True,
     "autoCompactEnabled": False,
