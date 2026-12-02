@@ -138,7 +138,7 @@ does not generate commits. The separate server package publisher does.
 |---|---|---|
 | `omarchy` | Hyprland, Omarchy shell, Linux desktop apps | shell, editor, Herdr, Moshi, AI tooling |
 | `server` | headless Arch packages and user services | shell, editor, Herdr/Moshi support |
-| `mac` | AeroSpace, SketchyBar, Borders, macOS apps | shell, editor, Herdr/Moshi clients |
+| `mac` | OmniWM, Karabiner, macOS apps | shell, editor, Herdr/Moshi clients |
 
 `work = true` adds the Fleet Chaser project environment, mypy/import helpers,
 Claude work skills, work launchers, and the Omarchy work layout. `home/.chezmoiignore`
@@ -200,7 +200,7 @@ prevents reconciliation transactions from being published back as new intent.
 - `home/dot_config/hypr/` and `home/dot_config/omarchy/`: Omarchy-only desktop behavior.
   The Hyprland entrypoint is derived from Omarchy's installed default by a
   `modify_` script; chezmoi owns only the post-default `hypr.chezmoi` module.
-- `home/dot_config/aerospace/`, `home/dot_config/sketchybar/`, `home/dot_config/borders/`:
+- `home/dot_config/omniwm/`, `home/dot_config/private_karabiner/`:
   macOS-only desktop behavior.
 - `home/dot_claude/`, `home/dot_codex/`, `home/dot_config/opencode/`: agent settings, hooks,
   rules, and plugins.

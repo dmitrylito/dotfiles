@@ -1,3 +1,4 @@
+carapace-bin
 discordupdater
 dotool
 etcher-bin

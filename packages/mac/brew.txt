@@ -8,8 +8,6 @@ cmake
 direnv
 eza
 fd
-felixkratz/formulae/borders
-felixkratz/formulae/sketchybar
 ffmpeg
 fzf
 ghostscript
@@ -40,7 +38,6 @@ tesseract-lang
 tree-sitter-cli
 uv
 wget
-yazi
 yt-dlp
 zoxide
 zsh

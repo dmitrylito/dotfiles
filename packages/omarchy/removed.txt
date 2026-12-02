@@ -33,6 +33,7 @@ ventoy-bin
 wayvnc
 webcamoid
 xmlstarlet
+yazi
 ydotool
 yq
 zed

@@ -84,7 +84,6 @@ ttf-jetbrains-mono-nerd
 udisks2
 udisks2-lvm2
 wget
-yazi
 zoxide
 zram-generator
 zsh

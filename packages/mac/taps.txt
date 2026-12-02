@@ -1,3 +1,1 @@
-felixkratz/formulae
-nikitabobko/tap
 peteonrails/voxtype

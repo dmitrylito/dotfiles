@@ -40,7 +40,6 @@
       - fzf
       - bat
       - eza
-      - yazi
       - lazygit
 
     # Paths to Mac-specific auto-generated lists

@@ -54,7 +54,7 @@ After moving/renaming source files, verify with `chezmoi execute-template` (temp
 ## Deployment gating (`home/.chezmoiignore`)
 
 `home/.chezmoiignore` is itself a template and uses **target ($HOME) paths**, not source paths. It gates targets per profile, role and host:
-- **Per-profile config gating** — e.g. `.config/hypr/` only deploys on omarchy; `.config/aerospace/`, `.config/sketchybar/` only on mac. If you add a profile-specific config, gate it here or it deploys everywhere.
+- **Per-profile config gating** — e.g. `.config/hypr/` only deploys on omarchy; `.config/omniwm/`, `.config/karabiner/` only on mac. If you add a profile-specific config, gate it here or it deploys everywhere.
 - **Scripts** are matched by their `.chezmoiscripts/` target name, e.g. `.chezmoiscripts/executable_sync-media-homepage.sh`.
 
 Repo tooling needs no ignore entry: keep it outside `home/` and it never deploys.

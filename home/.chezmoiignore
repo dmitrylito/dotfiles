@@ -96,7 +96,6 @@
 .config/meeting-alert/
 .config/voxtype/
 .config/opencode/
-.config/yazi/
 .config/ghostty/
 .config/claude-desktop-flags.conf
 .config/spotify-flags.conf
@@ -172,9 +171,6 @@ Projects/fleetchaser/
 {{ end }}
 
 {{ if ne $profile "mac"}}
-.config/aerospace/
-.config/sketchybar/
-.config/borders/
 .config/karabiner/
 .local/bin/ghostty-run
 Library/
@@ -184,7 +180,7 @@ Library/
 {{ if eq $profile "mac" }}
 # macOS has launchd, not systemd — the whole user-units tree is Linux-only.
 .config/systemd/
-# carapace is installed on server and omarchy (packages/*/aur.txt), not on mac.
+# carapace is installed on server and omarchy (packages/server/aur.txt, packages/omarchy/common/aur.txt), not on mac.
 .config/carapace/
 {{ end }}
 
