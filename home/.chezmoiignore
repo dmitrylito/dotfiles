@@ -7,6 +7,15 @@
 .config/hypr/workspaces.lua
 .config/nvim/lazy-lock.json
 
+# On Omarchy these are Omarchy's own (theme.lua symlinks the current theme). Elsewhere
+# they are a copy that the theme-set hook nvim-theme-sync keeps current.
+{{ if eq $profile "omarchy" }}
+.config/nvim/lua/plugins/theme.lua
+.config/nvim/lua/plugins/omarchy-theme-hotreload.lua
+{{ else }}
+.config/omarchy/hooks/
+{{ end }}
+
 # Auto-memory is per-machine runtime state that the memory system rewrites constantly;
 # managing it guarantees permanent drift and would sync one box's memories onto another.
 .claude/projects/*/memory/
