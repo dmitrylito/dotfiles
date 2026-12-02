@@ -47,12 +47,11 @@ local function first_change(old, new)
   return math.max(start, 1), count
 end
 
-local function show(root, rel)
+local function show(path)
   local mode = vim.api.nvim_get_mode().mode
   if mode:find("^[iRvVsS\22\19]") then
     return
   end
-  local path = root .. "/" .. rel
   local existing = vim.fn.bufnr(path)
   if existing ~= -1 and vim.bo[existing].modified then
     return
