@@ -140,6 +140,25 @@ local function stop()
   end
 end
 
+function M.claude_edit(phase, path)
+  if not state.timer then
+    return ""
+  end
+  if phase == "pre" then
+    local ok, lines = pcall(vim.fn.readfile, path)
+    state.snap[path] = ok and lines or {}
+  elseif phase == "post" then
+    local st = vim.uv.fs_stat(path)
+    if st then
+      state.since = math.max(state.since, st.mtime.sec + st.mtime.nsec / 1e9)
+    end
+    vim.schedule(function()
+      show(path)
+    end)
+  end
+  return ""
+end
+
 function M.toggle()
   return Snacks.toggle.new({
     id = "agent_follow",
