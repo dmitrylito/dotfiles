@@ -7,8 +7,9 @@ Recounts, per customer, the vehicles that still have:
   - an ng_dvr camera whose SIM is IR3 on APN FC.USA   -> task 4282 "SIM SWAP: N"
 and rewrites each task's name and description ("Customer: count" lines, highest first).
 Task 4280's lines are grouped into who does the swap (OLD_CAM_SECTIONS below, set by Dmitry
-2026-12-03): we change ourselves / ship / customer changes. Customers in SPLIT_BY_GROUP are split
-by vehicle group first (Heaven and Earth: Raleigh mechanics swap their own, Charleston is shipped).
+2026-12-03): we change ourselves / customer changes (far-away customers swap their own).
+Customers in SPLIT_BY_GROUP are split
+by vehicle group first (Heaven and Earth: Raleigh and Charleston swap their own).
 A customer not listed lands in a "Not sorted yet" section until it is added to OLD_CAM_SECTIONS.
 
 Counts come from the local fleetchaser DB (container fleetchaser-db-1), a nightly prod copy
@@ -46,8 +47,8 @@ TASKS = {
     "fcusa": (4282, "SIM SWAP: {total}"),
 }
 
-WE, SHIP, CUSTOMER, UNSORTED = "WE CHANGE", "SHIP", "CUSTOMER CHANGES", "NOT SORTED YET"
-SECTION_ORDER = (WE, SHIP, CUSTOMER, UNSORTED)
+WE, CUSTOMER, UNSORTED = "WE CHANGE", "CUSTOMER CHANGES", "NOT SORTED YET"
+SECTION_ORDER = (WE, CUSTOMER, UNSORTED)
 OLD_CAM_SECTIONS = {
     "Abernethy Contracting": WE,
     "Carolina Curb & Gutter LLC": WE,
@@ -63,16 +64,16 @@ OLD_CAM_SECTIONS = {
     "Timber Specialist Trucking": WE,
     "Value Waste Servicess": WE,
     "WL Trucking": WE,
-    "Antwerp Auto Transport LLC": SHIP,
-    "Bobs Asphalt Paving Inc.": SHIP,
-    "Cedarvale Express INC": SHIP,
-    "Home Evolution": SHIP,
-    "Ontario Auto Transport": SHIP,
-    "Upstate Home Improvements LLC": SHIP,
+    "Antwerp Auto Transport LLC": CUSTOMER,
+    "Bobs Asphalt Paving Inc.": CUSTOMER,
+    "Cedarvale Express INC": CUSTOMER,
+    "Home Evolution": CUSTOMER,
+    "Ontario Auto Transport": CUSTOMER,
+    "Upstate Home Improvements LLC": CUSTOMER,
     "NJR GROUP": CUSTOMER,
 }
 SPLIT_BY_GROUP = {
-    "Heaven and Earth Landscaping": ({"Raleigh": CUSTOMER, "Charleston": SHIP}, WE),
+    "Heaven and Earth Landscaping": ({"Raleigh": CUSTOMER, "Charleston": CUSTOMER}, WE),
 }
 
 SQL = r"""
