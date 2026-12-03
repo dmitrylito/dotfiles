@@ -6,6 +6,10 @@ Recounts, per customer, the vehicles that still have:
   - an ng_dvr camera whose SIM is IR3 on APN AMERICA  -> task 4281 "AMERICA CAM SWAP: N"
   - an ng_dvr camera whose SIM is IR3 on APN FC.USA   -> task 4282 "SIM SWAP: N"
 and rewrites each task's name and description ("Customer: count" lines, highest first).
+Task 4280's lines are grouped into who does the swap (OLD_CAM_SECTIONS below, set by Dmitry
+2026-12-03): we change ourselves / ship / customer changes. Customers in SPLIT_BY_GROUP are split
+by vehicle group first (Heaven and Earth: Raleigh mechanics swap their own, Charleston is shipped).
+A customer not listed lands in a "Not sorted yet" section until it is added to OLD_CAM_SECTIONS.
 
 Counts come from the local fleetchaser DB (container fleetchaser-db-1), a nightly prod copy
 restored by `import-db` (starts when the prod dump lands, ~03:30 local, usually done ~2h later). The script waits for today's
@@ -42,6 +46,35 @@ TASKS = {
     "fcusa": (4282, "SIM SWAP: {total}"),
 }
 
+WE, SHIP, CUSTOMER, UNSORTED = "WE CHANGE", "SHIP", "CUSTOMER CHANGES", "NOT SORTED YET"
+SECTION_ORDER = (WE, SHIP, CUSTOMER, UNSORTED)
+OLD_CAM_SECTIONS = {
+    "Abernethy Contracting": WE,
+    "Carolina Curb & Gutter LLC": WE,
+    "Chambers Express Trucking": WE,
+    "Donaldson Grading": WE,
+    "Kingdom trucking D T": WE,
+    "L.B. Purser Grading": WE,
+    "Landmark Materials": WE,
+    "Mohawk Traffic Services": WE,
+    "NDB Construction Services": WE,
+    "Onsite Development LLC": WE,
+    "Strickland Site Services": WE,
+    "Timber Specialist Trucking": WE,
+    "Value Waste Servicess": WE,
+    "WL Trucking": WE,
+    "Antwerp Auto Transport LLC": SHIP,
+    "Bobs Asphalt Paving Inc.": SHIP,
+    "Cedarvale Express INC": SHIP,
+    "Home Evolution": SHIP,
+    "Ontario Auto Transport": SHIP,
+    "Upstate Home Improvements LLC": SHIP,
+    "NJR GROUP": CUSTOMER,
+}
+SPLIT_BY_GROUP = {
+    "Heaven and Earth Landscaping": ({"Raleigh": CUSTOMER, "Charleston": SHIP}, WE),
+}
+
 SQL = r"""
 with ir3 as (
   select s.iccid, s.apn from sim_sim s
@@ -58,12 +91,16 @@ with ir3 as (
   join ir3 on ir3.iccid = c.sim_id and ir3.apn in ('AMERICA', 'FC.USA')
   join ng_dvr_camerainstall i on i.camera_id = c.id and i.active
 )
-select d.cat, cu.name, count(distinct v.id) n
+select d.cat, cu.name, coalesce((
+    select min(g.name) from vehicle_vehicle_groups vg
+    join vehicle_vehiclegroup g on g.id = vg.vehiclegroup_id
+    where vg.vehicle_id = v.id), '') grp,
+  count(distinct v.id) n
 from d
 join vehicle_vehicle v on v.id = d.vehicle_id and v.visibility <> 2
 join accounting_customer cu on cu.id = v.customer_id
-group by 1, 2
-order by 1, 3 desc, 2
+group by 1, 2, 3
+order by 1, 4 desc, 2
 """
 
 OPS_UPDATE = r"""
@@ -114,13 +151,41 @@ def counts() -> dict[str, list[tuple[str, int]]]:
     )
     if proc.returncode:
         sys.exit(f"psql failed: {proc.stderr.strip()[-2000:]}")
-    rows: dict[str, list[tuple[str, int]]] = {key: [] for key in TASKS}
+    rows: dict[str, list[tuple[str, str, int]]] = {key: [] for key in TASKS}
     for line in proc.stdout.splitlines():
-        cat, name, n = line.split("\t")
-        rows[cat].append((name, int(n)))
+        cat, name, grp, n = line.split("\t")
+        rows[cat].append((name, grp, int(n)))
     if not rows["old"] and not rows["america"] and not rows["fcusa"]:
         sys.exit("queries returned no rows; tasks left unchanged")
     return rows
+
+
+def by_customer(rows: list[tuple[str, str, int]]) -> list[tuple[str, int]]:
+    totals: dict[str, int] = {}
+    for name, _, n in rows:
+        totals[name] = totals.get(name, 0) + n
+    return sorted(totals.items(), key=lambda kv: (-kv[1], kv[0]))
+
+
+def customer_lines(rows: list[tuple[str, str, int]]) -> str:
+    return "".join(f"{name}: {n}\n" for name, n in by_customer(rows))
+
+
+def old_cam_text(rows: list[tuple[str, str, int]]) -> str:
+    sections: dict[str, list[tuple[str, str, int]]] = {s: [] for s in SECTION_ORDER}
+    for name, grp, n in rows:
+        if name in SPLIT_BY_GROUP:
+            groups, default = SPLIT_BY_GROUP[name]
+            sections[groups.get(grp, default)].append((f"{name} ({grp or 'no group'})", "", n))
+        else:
+            sections[OLD_CAM_SECTIONS.get(name, UNSORTED)].append((name, "", n))
+    blocks = []
+    for section in SECTION_ORDER:
+        if not sections[section] and section == UNSORTED:
+            continue
+        total = sum(n for _, _, n in sections[section])
+        blocks.append(f"{section} ({total})\n" + (customer_lines(sections[section]) or "None\n"))
+    return "\n".join(blocks)
 
 
 def main() -> None:
@@ -130,10 +195,15 @@ def main() -> None:
     rows = counts()
     updates = []
     for key, (task_id, title) in TASKS.items():
-        total = sum(n for _, n in rows[key])
-        text = "".join(f"{name}: {n}\n" for name, n in rows[key]) or "None remaining\n"
+        total = sum(n for _, _, n in rows[key])
+        if not rows[key]:
+            text = "None remaining\n"
+        elif key == "old":
+            text = old_cam_text(rows[key])
+        else:
+            text = customer_lines(rows[key])
         updates.append({"id": task_id, "name": title.format(total=total), "text": text})
-        log(f"{task_id} {title.format(total=total)} ({len(rows[key])} customers)")
+        log(f"{task_id} {title.format(total=total)} ({len(by_customer(rows[key]))} customers)")
     if dry_run:
         for u in updates:
             print(f"\n== {u['name']}\n{u['text']}", end="")
