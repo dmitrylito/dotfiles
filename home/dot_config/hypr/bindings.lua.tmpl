@@ -99,6 +99,33 @@ o.bind("SUPER + ALT + L", "Move window to group on right", hl.dsp.window.move({ 
 
 o.bind("SUPER + N", "Toggle window split", hl.dsp.layout("togglesplit"))
 
+-- Alt+Tab cycles tabs in Herdr's current space and windows everywhere else. Hyprland grabs
+-- the key before Herdr sees it, so the Herdr branch asks the app over its CLI. The other
+-- branch repeats Omarchy's two default binds per key (default/hypr/bindings/tiling.lua).
+local function active_window_is_herdr()
+	local window = hl.get_active_window()
+	return window ~= nil and window.class == "herdr-app"
+end
+
+hl.unbind("ALT + TAB")
+hl.unbind("ALT + SHIFT + TAB")
+o.bind("ALT + TAB", "Next Herdr tab or window", function()
+	if active_window_is_herdr() then
+		hl.exec_cmd("herdr-app do tab.next")
+	else
+		hl.dispatch(hl.dsp.window.cycle_next())
+		hl.dispatch(hl.dsp.window.bring_to_top())
+	end
+end)
+o.bind("ALT + SHIFT + TAB", "Previous Herdr tab or window", function()
+	if active_window_is_herdr() then
+		hl.exec_cmd("herdr-app do tab.prev")
+	else
+		hl.dispatch(hl.dsp.window.alter_zorder({ mode = "bottom" }))
+		hl.dispatch(hl.dsp.window.cycle_next({ next = false }))
+	end
+end)
+
 -- ---------------------------------------------------------------------------
 -- Editing
 -- ---------------------------------------------------------------------------

@@ -1,0 +1,6 @@
+{
+  "place": "none",
+  "title": "New space on…",
+  "overlay": { "kind": "popup", "at": "top", "offset": 40, "width": 420, "height": 0.5 },
+  "palette": [{ "title": "New space on machine…", "command": "mod.open", "args": { "name": "space-new" }, "words": "space machine remote dlco new" }]
+}
