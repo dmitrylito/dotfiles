@@ -519,12 +519,13 @@ for name in "${ENTRIES[@]}"; do
   [[ -n "${E_PROFILE[$name]}" && -z "${E_URL[$name]}" ]] && { OWNER="$name"; break; }
 done
 
+[[ -n "$OWNER" ]] && spawn "$OWNER"
+
 for name in "${ENTRIES[@]}"; do
   [[ -z "${E_PROFILE[$name]}" ]] && spawn "$name"
 done
 
 if [[ -n "$OWNER" ]]; then
-  spawn "$OWNER"
   wait_for "${E_CLASS[$OWNER]}" >/dev/null || log "WARN  ${E_LABEL[$OWNER]} window never appeared"
 fi
 
