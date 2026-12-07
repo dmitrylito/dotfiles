@@ -40,7 +40,7 @@
 # forwarded command line. Cold-started side by side, the launches race for that
 # socket and the losers' windows are dropped. So the entry that opens a plain
 # browser window goes first, alone, and is waited for; only then do the web apps
-# of every profile start. Spotify starts in parallel with it and reaches its
+# of every profile and Spotify start. Spotify reaches its
 # scratchpad through a silent window rule in chezmoi.lua, so it never flashes over
 # the foreground.
 #
@@ -519,18 +519,13 @@ for name in "${ENTRIES[@]}"; do
   [[ -n "${E_PROFILE[$name]}" && -z "${E_URL[$name]}" ]] && { OWNER="$name"; break; }
 done
 
-[[ -n "$OWNER" ]] && spawn "$OWNER"
-
-for name in "${ENTRIES[@]}"; do
-  [[ -z "${E_PROFILE[$name]}" ]] && spawn "$name"
-done
-
 if [[ -n "$OWNER" ]]; then
+  spawn "$OWNER"
   wait_for "${E_CLASS[$OWNER]}" >/dev/null || log "WARN  ${E_LABEL[$OWNER]} window never appeared"
 fi
 
 for name in "${ENTRIES[@]}"; do
-  [[ -n "${E_PROFILE[$name]}" && "$name" != "$OWNER" ]] && spawn "$name"
+  [[ "$name" != "$OWNER" ]] && spawn "$name"
 done
 
 for name in "${ENTRIES[@]}"; do
