@@ -25,6 +25,9 @@ go = "latest"
 just = "latest"
 {{ end -}}
 node = "26"
+{{ if eq (.profile | lower) "mac" -}}
+"npm:bambu-printer-mcp" = { version = "latest", allow_builds = ["bambu-printer-mcp"] }
+{{ end -}}
 "npm:@hubspot/cli" = "latest"
 "npm:pyright" = "latest"
 "npm:typescript" = "6"
