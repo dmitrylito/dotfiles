@@ -18,6 +18,9 @@ flutter = "latest"
 {{ end -}}
 gcloud = "latest"
 gh = "latest"
+{{ if eq (.profile | lower) "mac" -}}
+go = "latest"
+{{ end -}}
 {{ if eq (.profile | lower) "server" -}}
 just = "latest"
 {{ end -}}
@@ -27,6 +30,9 @@ node = "26"
 "npm:typescript" = "6"
 "npm:typescript-language-server" = "latest"
 opencode = "latest"
+{{ if eq (.profile | lower) "mac" -}}
+uv = "latest"
+{{ end -}}
 python = ["3.15", "3.14", "3.12"]
 {{- end }}
 

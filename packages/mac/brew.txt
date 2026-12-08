@@ -13,7 +13,6 @@ fzf
 ghostscript
 git
 git-delta
-go
 gogcli
 herdr
 imagemagick
@@ -36,7 +35,6 @@ tectonic
 tesseract
 tesseract-lang
 tree-sitter-cli
-uv
 wget
 yt-dlp
 zoxide
