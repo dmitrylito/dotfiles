@@ -5,6 +5,7 @@ bob
 btop
 chezmoi
 cmake
+cocoapods
 direnv
 eza
 fd
