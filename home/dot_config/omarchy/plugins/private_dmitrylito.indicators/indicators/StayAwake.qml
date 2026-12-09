@@ -4,8 +4,8 @@ import Quickshell.Io
 import qs.Commons
 import qs.Ui
 
-// omarchy.idle is disabled on this host, so its service is gone; the state lives
-// in the file omarchy-toggle-idle writes, which dmitrylito.display-idle honors.
+// A bar-widget gets no first-party service proxies, so this reads and writes the
+// state file omarchy-toggle-idle keeps, which omarchy.idle watches.
 BarIndicator {
   id: root
 

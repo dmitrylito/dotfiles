@@ -85,12 +85,11 @@
   ],
   "disabledPlugins": [
     "omarchy.notifications",
-    "omarchy.reminders",
-    "omarchy.idle"
+    "omarchy.reminders"
   ],
   "idle": {
-    "lock": 300,
-    "screensaver": 150
+    "lock": 600,
+    "screensaver": 0
   },
   "plugins": [
     {
@@ -101,9 +100,6 @@
     },
     {
       "id": "dmitrylito.reminders"
-    },
-    {
-      "id": "dmitrylito.display-idle"
     },
     {
       "id": "dmitrylito.window-time"
