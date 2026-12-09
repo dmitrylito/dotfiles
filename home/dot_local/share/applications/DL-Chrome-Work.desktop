@@ -1,12 +1,12 @@
 [Desktop Entry]
 Version=1.0
-Name=Chromium (Work)
+Name=Chrome (Work)
 GenericName=Web Browser
 Comment=Access the Internet
 Exec=/usr/bin/bash /home/dmitrylito/.local/bin/chromium-profile-launch "Work" browser
 StartupNotify=true
 Terminal=false
-Icon=chromium
+Icon=google-chrome
 Type=Application
 Categories=Network;WebBrowser;
 MimeType=application/pdf;application/rdf+xml;application/rss+xml;application/xhtml+xml;application/xhtml_xml;application/xml;image/gif;image/jpeg;image/png;image/webp;text/html;text/xml;x-scheme-handler/http;x-scheme-handler/https;x-scheme-handler/chromium;

@@ -1,0 +1,72 @@
+{{- if and (eq (.profile | lower) "omarchy") (not (dig "debug" false .)) -}}
+#!/bin/bash
+# Install the window-time extension in every Google Chrome profile. Chrome ignores
+# --load-extension (how modify_chromium-flags.conf loads it into Chromium), so this
+# packs ~/.local/share/window-time/chromium-extension into a CRX signed with
+# secrets/window-time-chrome-extension.pem.age — extension id
+# jjjaiicmlalkbpdlkghpednipmbpbkpj, the origin the Chrome native-messaging manifest
+# (dot_config/google-chrome/NativeMessagingHosts/) allows — and force-installs it
+# from ~/.local/share/window-time/chrome/updates.xml by machine policy.
+#
+# The policy is ExtensionInstallForcelist, not ExtensionSettings: Omarchy's own
+# policy file sets ExtensionSettings, and a second file setting the same policy
+# replaces its value instead of merging, which would drop Omarchy's extensions.
+#
+# Usage: not run by hand. chezmoi runs it during `apply` whenever the extension,
+#        the key or this script changes (hashes below). Each run packs a new
+#        version (manifest version + build number) so Chrome takes the update.
+# Needs: google-chrome-stable (else it exits 0), jq, chezmoi's age identity.
+#        Never prompts for a password: if the policy is missing and passwordless
+#        sudo is unavailable, it prints the command to run and exits 0.
+#
+#   key: {{ include (joinPath .chezmoi.workingTree "secrets/window-time-chrome-extension.pem.age") | sha256sum }}
+{{- range (glob (joinPath .chezmoi.sourceDir "dot_local/share/window-time/chromium-extension/*")) }}
+#   {{ base . }}: {{ include . | sha256sum }}
+{{- end }}
+set -euo pipefail
+
+command -v google-chrome-stable >/dev/null || exit 0
+
+ID=jjjaiicmlalkbpdlkghpednipmbpbkpj
+SRC="$HOME/.local/share/window-time/chromium-extension"
+OUT="$HOME/.local/share/window-time/chrome"
+POLICY=/etc/opt/chrome/policies/managed/dmitrylito-window-time.json
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+mkdir -p "$OUT"
+
+(umask 077 && chezmoi decrypt "{{ joinPath .chezmoi.workingTree "secrets/window-time-chrome-extension.pem.age" }}" >"$work/key.pem")
+
+build=$(( $(cat "$OUT/build" 2>/dev/null || echo 0) + 1 ))
+version="$(jq -r .version "$SRC/manifest.json").$build"
+
+# The manifest's "key" gives the unpacked Chromium copy its id; the CRX's id comes
+# from the signing key, so the field is dropped rather than left contradicting it.
+cp -r "$SRC" "$work/window-time"
+jq --arg version "$version" 'del(.key) | .version = $version' "$SRC/manifest.json" >"$work/window-time/manifest.json"
+
+# A throwaway data dir, so the pack never hands off to a running Chrome.
+google-chrome-stable --user-data-dir="$work/profile" --pack-extension="$work/window-time" \
+  --pack-extension-key="$work/key.pem" >/dev/null 2>&1 || true
+[[ -s "$work/window-time.crx" ]] || { echo "ensure-window-time-chrome: packing failed" >&2; exit 1; }
+
+install -m 644 "$work/window-time.crx" "$OUT/window-time.crx"
+cat >"$OUT/updates.xml" <<XML
+<?xml version='1.0' encoding='UTF-8'?>
+<gupdate xmlns='http://www.google.com/update2/response' protocol='2.0'>
+  <app appid='$ID'><updatecheck codebase='file://$OUT/window-time.crx' version='$version' /></app>
+</gupdate>
+XML
+echo "$build" >"$OUT/build"
+
+printf '{\n  "ExtensionInstallForcelist": ["%s;file://%s/updates.xml"]\n}\n' "$ID" "$OUT" >"$OUT/policy.json"
+cmp -s "$OUT/policy.json" "$POLICY" && exit 0
+
+install_cmd=(install -m 644 -o root -g root -T "$OUT/policy.json" "$POLICY")
+if [[ -d ${POLICY%/*} ]] && sudo -n true 2>/dev/null; then
+  sudo -n "${install_cmd[@]}"
+else
+  echo "ensure-window-time-chrome: policy not in place; run: sudo ${install_cmd[*]}" >&2
+fi
+{{ end -}}

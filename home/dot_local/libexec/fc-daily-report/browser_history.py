@@ -2,7 +2,8 @@
 
 Usage: python3 browser_history.py --date YYYY-MM-DD --host fcoffice > browser.json
 Requires Python 3.9+ locally/remotely, existing SSH trust, and readable history files.
-Use --local for this machine; --browser-root selects its Chromium user-data directory.
+Use --local for this machine; --browser-root selects its Chromium-family user-data
+directory (default: Chrome or Chromium, whichever holds the profiles).
 """
 
 import argparse
@@ -19,6 +20,7 @@ from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from zoneinfo import ZoneInfo
 
+BROWSER_ROOTS = ("~/.config/google-chrome", "~/.config/chromium")
 CHROMIUM_EPOCH = datetime(1601, 1, 1, tzinfo=UTC)
 SENSITIVE_KEYS = {
     "code",
@@ -137,11 +139,24 @@ def history_connection(path, profile, attempts):
     raise RuntimeError("Browser history changed during every snapshot attempt")
 
 
+def default_browser_root():
+    """The data dir holding the profiles: most profiles, then the newest History.
+
+    A browser opened once has a single default profile, so it never outranks the
+    data dir the profiles were made in or copied to."""
+
+    def rank(root):
+        histories = list(Path(root).expanduser().glob("*/History"))
+        return len(histories), max((path.stat().st_mtime for path in histories), default=0)
+
+    return max(BROWSER_ROOTS, key=rank)
+
+
 def collect(args):
     tz = ZoneInfo(args.timezone)
     start, end = day_bounds(date.fromisoformat(args.date), tz)
     cutoff = datetime.now(UTC)
-    root = Path(args.browser_root).expanduser()
+    root = Path(args.browser_root or default_browser_root()).expanduser()
     result = {
         "date": args.date,
         "timezone": args.timezone,
@@ -225,7 +240,7 @@ def main():
     parser.add_argument("--timezone", default="America/New_York")
     parser.add_argument("--host", default="fcoffice")
     parser.add_argument("--local", action="store_true")
-    parser.add_argument("--browser-root", default="~/.config/chromium")
+    parser.add_argument("--browser-root")
     parser.add_argument("--profile", action="append")
     parser.add_argument("--max-visits", type=positive_int, default=20000)
     parser.add_argument("--timeout-seconds", type=positive_int, default=60)
@@ -247,13 +262,13 @@ def main():
                 args.date,
                 "--timezone",
                 args.timezone,
-                "--browser-root",
-                args.browser_root,
                 "--max-visits",
                 str(args.max_visits),
                 "--snapshot-attempts",
                 str(args.snapshot_attempts),
             ]
+            if args.browser_root:
+                command.extend(["--browser-root", args.browser_root])
             for profile in args.profile or []:
                 command.extend(["--profile", profile])
             response = subprocess.run(

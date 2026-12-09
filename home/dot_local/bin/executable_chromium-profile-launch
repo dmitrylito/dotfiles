@@ -15,7 +15,19 @@ profile="$1"
 mode="$2"
 shift 2
 
-state="${CHROMIUM_USER_DATA_DIR:-$HOME/.config/chromium}/Local State"
+# Google Chrome takes over once the Chromium profiles have been copied into its
+# data dir; until then (a host not migrated yet) everything stays on Chromium.
+browser=/usr/bin/chromium
+default_dir="$HOME/.config/chromium"
+chrome_state="$HOME/.config/google-chrome/Local State"
+if [[ -x /usr/bin/google-chrome-stable && -r "$chrome_state" ]] &&
+  jq -e --arg profile "$profile" \
+    'any(.profile.info_cache[]; .name == $profile or .user_name == $profile)' "$chrome_state" >/dev/null; then
+  browser=/usr/bin/google-chrome-stable
+  default_dir="$HOME/.config/google-chrome"
+fi
+
+state="${CHROMIUM_USER_DATA_DIR:-$default_dir}/Local State"
 [[ -r "$state" ]] || {
   echo "chromium-profile-launch: cannot read $state" >&2
   exit 1
@@ -32,7 +44,7 @@ mapfile -t matches < <(
 
 case ${#matches[@]} in
   0)
-    echo "chromium-profile-launch: no Chromium profile named '$profile'" >&2
+    echo "chromium-profile-launch: no browser profile named '$profile'" >&2
     exit 1
     ;;
   1)
@@ -44,8 +56,8 @@ case ${#matches[@]} in
     ;;
 esac
 
-# A throwaway data dir has to be passed to Chromium too, not just read for the
-# profile lookup: without it the launch is handed to whichever Chromium already
+# A throwaway data dir has to be passed to the browser too, not just read for the
+# profile lookup: without it the launch is handed to whichever browser already
 # owns the real data dir, and the window opens in that session.
 data_dir=()
 [[ -n "${CHROMIUM_USER_DATA_DIR:-}" ]] && data_dir=(--user-data-dir="$CHROMIUM_USER_DATA_DIR")
@@ -55,13 +67,17 @@ case "$mode" in
     printf '%s\n' "$profile_dir"
     ;;
   browser)
-    exec /usr/bin/chromium --profile-directory="$profile_dir" "${data_dir[@]}" "$@"
+    exec "$browser" --profile-directory="$profile_dir" "${data_dir[@]}" "$@"
     ;;
   webapp)
     [[ $# -ge 1 ]] || usage
     url="$1"
     shift
-    exec omarchy-launch-webapp "$url" --profile-directory="$profile_dir" "${data_dir[@]}" "$@"
+    # Not omarchy-launch-webapp: it starts the default browser, which can differ
+    # from the one whose data dir the profile was resolved in.
+    args=(--app="$url" --profile-directory="$profile_dir" "${data_dir[@]}" "$@")
+    omarchy-cmd-browser-handoff "$browser" "${args[@]}" && exit 0
+    exec setsid uwsm-app -- "$browser" "${args[@]}"
     ;;
   *)
     usage

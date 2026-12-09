@@ -112,7 +112,10 @@ host_signature() {
 # the name-to-directory map up front keeps the testbed's classes identical to the
 # real session's. Only names are copied; nothing else from the real profile.
 seed_chromium() {
+  # chromium-profile-launch moves to Chrome's data dir once the profiles are copied there.
   local real="$HOME/.config/chromium/Local State"
+  local chrome="$HOME/.config/google-chrome/Local State"
+  [[ -r "$chrome" ]] && (( $(jq '.profile.info_cache | length' "$chrome") > 1 )) && real="$chrome"
 
   mkdir -p "$CHROMIUM_DIR"
   [[ -e "$CHROMIUM_DIR/Local State" ]] && return 0

@@ -24,6 +24,7 @@ ENCRYPTED_FIXTURES = {
         for group in ("shared", "omada-mcp", "gluetun", "caddy", "fc-api")
     ),
     "secrets/moshi-pairing-token.age": "validation-only-token\n",
+    "secrets/window-time-chrome-extension.pem.age": "validation-only-key\n",
     "secrets/codex-config-baseline.toml.age": (FIXTURES / "codex-config.toml").read_text(),
 }
 COMMAND_TIMEOUT = 120
@@ -101,7 +102,8 @@ def validate_case(profile, work, hostname, staged, scratch, base_env, age):
     assert ("agy" in tools) == (not debug) and ("codex" in tools) == (profile != "server"), label
     if debug:
         for target in (".config/systemd/user/moshi-reguard.service", ".config/voxtype/config.toml",
-                       ".config/opencode/opencode.json", ".config/chromium/NativeMessagingHosts/dev.dmitrylito.window_time.json"):
+                       ".config/opencode/opencode.json", ".config/chromium/NativeMessagingHosts/dev.dmitrylito.window_time.json",
+                       ".config/google-chrome/NativeMessagingHosts/dev.dmitrylito.window_time.json"):
             assert target not in state, f"{label}: {target}"
         for target in (".zshrc", ".config/herdr/config.toml",
                        ".local/bin/moshi-hook-claude-guard", ".config/nvim/init.lua", ".config/git/config"):

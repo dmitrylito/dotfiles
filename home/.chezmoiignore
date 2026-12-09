@@ -56,6 +56,7 @@
 .local/bin/chromium-profile-launch
 .config/chromium-flags.conf
 .config/chromium/NativeMessagingHosts/dev.dmitrylito.window_time.json
+.config/google-chrome/NativeMessagingHosts/dev.dmitrylito.window_time.json
 .local/share/window-time/
 .local/bin/window-time-tab-host
 .local/bin/work-mode
@@ -110,6 +111,7 @@
 # psd replaces ~/.config/chromium with a symlink into RAM; managing any path under it
 # would make chezmoi turn the symlink back into a directory.
 .config/chromium/
+.config/google-chrome/NativeMessagingHosts/dev.dmitrylito.window_time.json
 .local/bin/autoframe
 .local/bin/import-db
 .local/bin/input-remapper-control
