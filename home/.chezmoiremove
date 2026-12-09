@@ -19,3 +19,5 @@
 .local/bin/lid-guard
 .remember/config.json
 Library/LaunchAgents/com.dmitrylito.lid-guard.plist
+.local/share/applications/Youtube.desktop
+.local/share/applications/icons/Youtube.png

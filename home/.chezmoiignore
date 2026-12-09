@@ -146,7 +146,7 @@ Projects/fleetchaser/
 .claude/skills/restack-migrations/
 .claude/skills/state-mileage-import/
 
-# Work-only Omarchy launchers. Personal Chromium/YouTube launchers remain.
+# Work-only Omarchy launchers. Personal Chrome launchers remain.
 .local/share/applications/DL-Chrome-FCChat.desktop
 .local/share/applications/DL-Chrome-FCTasks.desktop
 .local/share/applications/DL-Chrome-Work.desktop
