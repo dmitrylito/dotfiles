@@ -26,8 +26,6 @@
       - { repo: 'https://github.com/UtsavMandal2022/zsh-sage.git', dest: '.oh-my-zsh/custom/plugins/zsh-sage' }
       - { repo: 'https://github.com/MichaelAquilina/zsh-you-should-use.git', dest: '.oh-my-zsh/custom/plugins/you-should-use' }
       - { repo: 'https://github.com/zsh-users/zsh-syntax-highlighting.git', dest: '.oh-my-zsh/custom/plugins/zsh-syntax-highlighting' }
-      # Omarchy shell plugin; shell.json (chezmoi-managed) references it by id.
-      - { repo: 'https://github.com/omacom-io/omarchy-notification-center-plugin.git', dest: '.config/omarchy/plugins/omacom.notification-center', only: omarchy }
 
     # Base terminal essentials. Installed on ANY Linux system (Omarchy or
     # server); most already ship in Omarchy's base, so on omarchy this is a

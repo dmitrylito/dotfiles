@@ -19,8 +19,8 @@ BarIndicator {
   active: enabledNow
   activeText: "󰔎"
   inactiveText: "󰔎"
-  activeTooltipText: "Day Light"
-  inactiveTooltipText: "Night Light"
+  activeTooltipText: I18n.t("bar.dayLight")
+  inactiveTooltipText: I18n.t("bar.nightLight")
 
   function refresh() {
     if (Date.now() < holdUntil) return

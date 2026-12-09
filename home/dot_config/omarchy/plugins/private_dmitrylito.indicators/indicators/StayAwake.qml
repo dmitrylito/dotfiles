@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.Commons
 import qs.Ui
 
 // omarchy.idle is disabled on this host, so its service is gone; the state lives
@@ -11,10 +12,10 @@ BarIndicator {
   property bool stayAwake: false
 
   active: stayAwake
-  activeText: "󰅶"
-  inactiveText: "󰅶"
-  activeTooltipText: "Allow Idle Lock & Screensaver"
-  inactiveTooltipText: "Stay Awake"
+  activeText: ""
+  inactiveText: ""
+  activeTooltipText: I18n.t("bar.allowIdleLock")
+  inactiveTooltipText: I18n.t("bar.stayAwake")
 
   function refresh() {
     if (!statusProc.running) statusProc.running = true

@@ -52,7 +52,7 @@
           "id": "omarchy.menu"
         },
         {
-          "id": "dmitrylito.workspaces"
+          "id": "omarchy.workspaces"
         }
       ],
       "right": [
@@ -63,7 +63,7 @@
           "id": "omarchy.tailscale"
         },
         {
-          "id": "dmitrylito.agents"
+          "id": "omarchy.agents"
         },
         {
           "id": "omarchy.power"
