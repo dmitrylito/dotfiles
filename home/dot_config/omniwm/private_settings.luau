@@ -236,10 +236,10 @@ local settings: OmniWMSettings = {
     gaps = {
         fullscreenUsesOuterGaps = true,
         outer = {
-            bottom = 12,
-            left = 12,
-            right = 12,
-            top = 12,
+            bottom = 10,
+            left = 10,
+            right = 10,
+            top = 10,
         },
         size = 12,
     },
@@ -1426,7 +1426,7 @@ local settings: OmniWMSettings = {
         backgroundOpacity = 0.1,
         deduplicateAppIcons = false,
         edgeReveal = true,
-        enabled = true,
+        enabled = false,
         excludedBundleIDs = {},
         fullWidth = false,
         fullWidthIgnoresDock = false,
