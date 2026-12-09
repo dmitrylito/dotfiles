@@ -7,6 +7,13 @@
 .config/hypr/workspaces.lua
 .config/nvim/lazy-lock.json
 
+# A host that has moved to Google Chrome and uninstalled Chromium keeps no Chromium
+# config; without this, apply would recreate the deleted data dir for one manifest.
+{{ if not (lookPath "chromium") }}
+.config/chromium/
+.config/chromium-flags.conf
+{{ end }}
+
 # On Omarchy these are Omarchy's own (theme.lua symlinks the current theme). Elsewhere
 # they are a copy that the theme-set hook nvim-theme-sync keeps current.
 {{ if eq $profile "omarchy" }}
