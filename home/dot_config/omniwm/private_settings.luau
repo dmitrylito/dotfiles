@@ -236,7 +236,7 @@ local settings: OmniWMSettings = {
         moveCrossesMonitorAtEdge = true,
         moveMouseToFocusedWindow = true,
         parkingEdgeMasksEnabled = true,
-        raiseOnMouseFocus = true,
+        raiseOnMouseFocus = false,
     },
     gaps = {
         fullscreenUsesOuterGaps = true,
