@@ -41,6 +41,10 @@
 			header_up X-Scheme https
 		}
 	}
+	@cdl host cdl.dlco.us
+	handle @cdl {
+		reverse_proxy {{ $dlco3 }}:18200
+	}
 	@cer host cer.dlco.us
 	handle @cer {
 		reverse_proxy {{ $dlco3 }}:18000
