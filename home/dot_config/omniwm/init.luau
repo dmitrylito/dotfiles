@@ -1,11 +1,5 @@
 --!strict
 
--- OmniWM has no per-window "always on top" level, so re-raise floating windows whenever a
--- Bambu Studio window takes focus; its dialogs float and would otherwise sink behind the main window.
-omniwm.on("window.active", function()
-    omniwm.dispatch(omniwm.cmd.raiseAllFloatingWindows())
-end, { filter = { bundleId = "com.bambulab.bambu-studio" } })
-
 -- Herdr lives in scratchpad 3 (Caps+S) as a centered float at 80%, like the Omarchy qconsole.
 -- Re-centred every time it takes focus, so a manual resize lasts only until the next toggle.
 local HERDR_SHARE = 0.80
