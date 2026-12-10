@@ -143,7 +143,7 @@ local settings: OmniWMSettings = {
             assignToWorkspace = "9",
             bundleId = "com.apple.systempreferences",
             id = "A0AE127B-13E0-404E-AE19-4141B78580BC",
-            layout = "tile",
+            layout = "float",
         },
     },
     appTheming = {
