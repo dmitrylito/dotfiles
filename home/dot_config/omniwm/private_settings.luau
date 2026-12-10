@@ -51,11 +51,11 @@ local settings: OmniWMSettings = {
             minWidth = 500,
         },
         {
-            assignToWorkspace = "10",
             bundleId = "com.spotify.client",
             id = "2DE9390B-0DB4-4D0C-9ABA-06F76F1D4EA9",
             minHeight = 600,
             minWidth = 800,
+            scratchpad = 2,
         },
         {
             bundleId = "com.hnc.Discord",
@@ -191,7 +191,7 @@ local settings: OmniWMSettings = {
                 red = 0,
             },
         },
-        width = 4,
+        width = 6,
     },
     clipboard = {
         historyEnabled = false,
@@ -236,12 +236,12 @@ local settings: OmniWMSettings = {
     gaps = {
         fullscreenUsesOuterGaps = true,
         outer = {
-            bottom = 10,
-            left = 10,
-            right = 10,
-            top = 10,
+            bottom = 6,
+            left = 6,
+            right = 6,
+            top = 6,
         },
-        size = 12,
+        size = 6,
     },
     general = {
         animationSpeed = 1,
@@ -290,19 +290,19 @@ local settings: OmniWMSettings = {
     },
     hotkeys = {
         {
-            binding = "Unassigned",
+            binding = "Control+Option+Command+R",
             id = "toggleScratchpad.1",
         },
         {
-            binding = "Unassigned",
+            binding = "Hyper+R",
             id = "assignFocusedWindowToScratchpad.1",
         },
         {
-            binding = "Unassigned",
+            binding = "Control+Option+Command+D",
             id = "toggleScratchpad.2",
         },
         {
-            binding = "Unassigned",
+            binding = "Hyper+D",
             id = "assignFocusedWindowToScratchpad.2",
         },
         {
@@ -934,7 +934,7 @@ local settings: OmniWMSettings = {
             id = "resizeWindowSecondarySpan.grow",
         },
         {
-            binding = "Control+Option+Command+R",
+            binding = "Hyper+N",
             id = "balanceSizes",
         },
         {
@@ -942,7 +942,7 @@ local settings: OmniWMSettings = {
             id = "moveToRoot",
         },
         {
-            binding = "Control+Option+Command+Slash",
+            binding = "Control+Option+Command+N",
             id = "toggleSplit",
         },
         {
@@ -1226,11 +1226,11 @@ local settings: OmniWMSettings = {
             id = "rescueOffscreenWindows",
         },
         {
-            binding = "Hyper+F",
+            binding = "Control+Option+Command+T",
             id = "toggleFocusedWindowFloating",
         },
         {
-            binding = "Unassigned",
+            binding = "Control+Option+Command+W",
             id = "closeFocusedWindow",
         },
         {
@@ -1258,7 +1258,7 @@ local settings: OmniWMSettings = {
             id = "toggleHiddenBarPanel",
         },
         {
-            binding = "Unassigned",
+            binding = "Control+Option+Command+S",
             id = "toggleQuakeTerminal",
         },
         {
@@ -1386,7 +1386,10 @@ local settings: OmniWMSettings = {
         mode = "macOS",
     },
     scratchpads = {
-        labels = {},
+        labels = {
+            ["1"] = "Scratchpad",
+            ["2"] = "Spotify",
+        },
     },
     shellPermissions = {
         programs = {},
