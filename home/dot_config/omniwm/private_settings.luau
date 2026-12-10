@@ -71,6 +71,11 @@ local settings: OmniWMSettings = {
             minWidth = 90,
         },
         {
+            bundleId = "dev.herdr.app",
+            id = "3F0E2C1A-7B4D-4E8A-9C61-2D5A8B7F4E10",
+            scratchpad = 3,
+        },
+        {
             bundleId = "com.microsoft.Outlook",
             id = "8ECAB78B-BCDD-4245-BC25-1609A49B1C86",
             minHeight = 650,
@@ -306,11 +311,11 @@ local settings: OmniWMSettings = {
             id = "assignFocusedWindowToScratchpad.2",
         },
         {
-            binding = "Unassigned",
+            binding = "Control+Option+Command+S",
             id = "toggleScratchpad.3",
         },
         {
-            binding = "Unassigned",
+            binding = "Hyper+S",
             id = "assignFocusedWindowToScratchpad.3",
         },
         {
@@ -1258,7 +1263,7 @@ local settings: OmniWMSettings = {
             id = "toggleHiddenBarPanel",
         },
         {
-            binding = "Control+Option+Command+S",
+            binding = "Unassigned",
             id = "toggleQuakeTerminal",
         },
         {
@@ -1373,7 +1378,7 @@ local settings: OmniWMSettings = {
         autoHide = false,
         backgroundBlurRadius = 0,
         backgroundEffect = "standardBlur",
-        enabled = true,
+        enabled = false,
         heightPercent = 50,
         monitorMode = "focusedWindow",
         opacity = 1,
@@ -1389,6 +1394,7 @@ local settings: OmniWMSettings = {
         labels = {
             ["1"] = "Scratchpad",
             ["2"] = "Spotify",
+            ["3"] = "Herdr",
         },
     },
     shellPermissions = {
