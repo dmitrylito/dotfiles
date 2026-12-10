@@ -6,9 +6,9 @@ omniwm.on("window.active", function()
     omniwm.dispatch(omniwm.cmd.raiseAllFloatingWindows())
 end, { filter = { bundleId = "com.bambulab.bambu-studio" } })
 
--- Herdr lives in scratchpad 3 (Caps+S) as a centered float, like the Omarchy qconsole.
+-- Herdr lives in scratchpad 3 (Caps+S) as a centered float at 75%, like the Omarchy qconsole.
 -- Re-centred every time it takes focus, so a manual resize lasts only until the next toggle.
-local HERDR_SHARE = 0.70
+local HERDR_SHARE = 0.75
 
 local function centerHerdr(event: any)
     local id = event.id
