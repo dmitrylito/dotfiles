@@ -186,6 +186,11 @@ Projects/fleetchaser/
 .config/systemd/user/graphical-session.target.wants/omarchy-lock-dpms-guard.service
 {{ end }}
 
+{{ if and (eq $profile "omarchy") (eq .chezmoi.hostname "omarchy") }}
+# input-remapper is not installed on this desktop, only on fcoffice.
+.config/autostart/input-remapper-autoload.desktop
+{{ end }}
+
 {{ if ne $profile "mac"}}
 .config/karabiner/
 .local/bin/ghostty-run
