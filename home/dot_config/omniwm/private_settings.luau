@@ -244,7 +244,7 @@ local settings: OmniWMSettings = {
             bottom = 8,
             left = 8,
             right = 8,
-            top = 8,
+            top = 47,
         },
         size = 8,
     },
