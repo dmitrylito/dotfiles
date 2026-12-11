@@ -1,5 +1,5 @@
 [Unit]
-Description=NoiseTorch on the fifine mic, set as default source
+Description=NoiseTorch on the USB mic (AT2040, else fifine), set as default source
 PartOf=graphical-session.target
 After=graphical-session.target pipewire-pulse.service wireplumber.service
 Wants=pipewire-pulse.service
@@ -8,9 +8,9 @@ Wants=pipewire-pulse.service
 Type=oneshot
 RemainAfterExit=yes
 TimeoutStartSec=60
-ExecStartPre=/bin/sh -c 'until pactl list short sources | grep -q alsa_input.usb-3142_fifine_Microphone-00.analog-stereo; do sleep 1; done'
-ExecStart=/usr/bin/noisetorch -i -s alsa_input.usb-3142_fifine_Microphone-00.analog-stereo -t 85
-ExecStartPost=/usr/bin/pactl set-default-source "NoiseTorch Microphone for fifine Microphone"
+Environment=MICS="alsa_input.usb-AT_AT2040USB_202011110001-00.mono-fallback alsa_input.usb-3142_fifine_Microphone-00.analog-stereo"
+ExecStart=/bin/sh -c 'until pactl list short sources | grep -qE "$(echo $MICS | tr " " "|")"; do sleep 1; done; for m in $MICS; do pactl list short sources | grep -q "$m" && exec /usr/bin/noisetorch -i -s "$m" -t 85; done'
+ExecStartPost=/bin/sh -c 'pactl set-default-source "$(pactl list short sources | grep NoiseTorch | grep -v monitor | cut -f2 | head -n1)"'
 ExecStop=/usr/bin/noisetorch -u
 
 [Install]
