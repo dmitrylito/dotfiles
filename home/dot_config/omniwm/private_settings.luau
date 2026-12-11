@@ -241,12 +241,12 @@ local settings: OmniWMSettings = {
     gaps = {
         fullscreenUsesOuterGaps = true,
         outer = {
-            bottom = 6,
-            left = 6,
-            right = 6,
-            top = 6,
+            bottom = 12,
+            left = 12,
+            right = 12,
+            top = 12,
         },
-        size = 6,
+        size = 12,
     },
     general = {
         animationSpeed = 1,
