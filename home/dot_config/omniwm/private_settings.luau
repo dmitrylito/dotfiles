@@ -230,7 +230,7 @@ local settings: OmniWMSettings = {
         edgeNavigationEnabled = true,
         edgeNavigationInterval = 1.5,
         followsMouse = true,
-        followsMouseOnlyFullyVisible = true,
+        followsMouseOnlyFullyVisible = false,
         followsWindowToMonitor = true,
         lockModifier = "off",
         moveCrossesMonitorAtEdge = true,
@@ -303,7 +303,7 @@ local settings: OmniWMSettings = {
             id = "assignFocusedWindowToScratchpad.1",
         },
         {
-            binding = "Control+Option+Command+D",
+            binding = "Unassigned",
             id = "toggleScratchpad.2",
         },
         {
@@ -311,7 +311,7 @@ local settings: OmniWMSettings = {
             id = "assignFocusedWindowToScratchpad.2",
         },
         {
-            binding = "Control+Option+Command+S",
+            binding = "Unassigned",
             id = "toggleScratchpad.3",
         },
         {
