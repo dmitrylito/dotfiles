@@ -147,6 +147,11 @@ nothing else serializes work.
 - Verify memory-derived operational commands and paths against current code/docs
   before using them. Treat old deployment, branch, and cleanup notes as historical.
 
+{{ if eq (.profile | lower) "omarchy" -}}
+## Privileged commands
+
+{{ includeTemplate "agent-privilege.md" . }}
+{{ end -}}
 ## Managed configuration
 
 - Check chezmoi status and source Git status before changing managed dotfiles.
