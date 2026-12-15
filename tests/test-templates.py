@@ -18,6 +18,7 @@ SOURCE = Path(__file__).resolve().parent.parent
 FIXTURES = SOURCE / "tests/fixtures"
 ENCRYPTED_FIXTURES = {
     "home/docker-appdata/homepage/encrypted_private_services.yaml.age": "[]\n",
+    "home/dot_agents/skills/bambu-printer/encrypted_SKILL.md.age": "validation-only-skill\n",
     "home/.secrets.yaml.age": "".join(
         f"{group}:\n  VALIDATION_ONLY: '1'\n"
         + ("  GITHUB_PERSONAL_ACCESS_TOKEN: validation-only-token\n  OPS_CENTER_MCP_API_KEY: validation-only-ops-token\n" if group == "shared" else "")
