@@ -44,7 +44,7 @@ raw = sys.stdin.read()
 if not raw.strip():
     fresh = dict(ENFORCED)
     trust_home(fresh)
-    sys.stdout.write(json.dumps(fresh, indent=2, ensure_ascii=False))
+    sys.stdout.write(json.dumps(fresh, indent=2))
     sys.exit(0)
 try:
     current = json.loads(raw)
@@ -59,4 +59,4 @@ current.update(ENFORCED)
 trust_home(current)
 # no trailing newline: Claude Code writes the file without one, and adding it
 # would make every apply rewrite 90KB.
-sys.stdout.write(json.dumps(current, indent=2, ensure_ascii=False))
+sys.stdout.write(json.dumps(current, indent=2))
