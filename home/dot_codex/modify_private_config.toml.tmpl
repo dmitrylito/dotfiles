@@ -29,7 +29,6 @@ SYNCHRONIZED_SETTINGS = (
     ("tui", "status_line"),
     ("tui", "animations"),
     ("tui", "show_tooltips"),
-    ("tui", "alternate_screen"),
     ("tui", "keymap", "composer", "submit"),
     ("tui", "keymap", "composer", "queue"),
     ("desktop", "followUpQueueMode"),
@@ -124,11 +123,11 @@ def configure_ops_center(config):
     server["http_headers"] = headers
     config["mcp_servers"]["ops-center"] = server
 
-def apply_host_settings(config):
-    if {{ .chezmoi.hostname | quote }} == "DLCO-3":
-        if "tui" not in config:
-            config["tui"] = tomlkit.table()
-        config["tui"]["fullscreen_transcript"] = False
+def configure_terminal_transcript(config):
+    terminal = config["tui"]
+    terminal["alternate_screen"] = "always"
+    terminal["fullscreen_transcript"] = True
+    terminal["collapse_turn_details"] = True
 
 
 live_text = strip_retired_servers(sys.stdin.read())
@@ -138,7 +137,7 @@ if not live_text.strip():
     baseline = tomlkit.parse(baseline_text)
     remove_unsupported_settings(baseline)
     configure_ops_center(baseline)
-    apply_host_settings(baseline)
+    configure_terminal_transcript(baseline)
     trust_home(baseline)
     sys.stdout.write(tomlkit.dumps(baseline))
     raise SystemExit(0)
@@ -155,6 +154,6 @@ synchronize_settings(live, baseline)
 remove_retired_servers(live)
 remove_unsupported_settings(live)
 configure_ops_center(live)
-apply_host_settings(live)
+configure_terminal_transcript(live)
 trust_home(live)
 sys.stdout.write(tomlkit.dumps(live))
