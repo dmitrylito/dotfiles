@@ -1,3 +1,119 @@
+{{- /* The Apple Silicon laptop keeps its own bar layout; edit the matching block. */ -}}
+{{ if eq .chezmoi.arch "arm64" -}}
+{
+  "bar": {
+    "background": "none",
+    "centerAnchor": "omarchy.clock",
+    "layout": {
+      "center": [
+        {
+          "id": "dmitrylito.indicators"
+        },
+        {
+          "id": "omarchy.keyboard-layout"
+        },
+        {
+          "id": "omarchy.system-update"
+        }
+      ],
+      "centerBegin": [],
+      "centerEnd": [],
+      "left": [
+        {
+          "id": "omarchy.menu"
+        },
+        {
+          "id": "omarchy.workspaces"
+        }
+      ],
+      "right": [
+        {
+          "id": "omarchy.tray"
+        },
+        {
+          "id": "omarchy.power"
+        },
+        {
+          "format": "ddd d MMM HH:mm",
+          "formatAlt": "d MMMM 'W'ww yyyy",
+          "id": "omarchy.clock",
+          "verticalFormat": "HH\n—\nmm"
+        },
+        {
+          "id": "omacom.notification-center"
+        }
+      ],
+      "tray": [
+        {
+          "id": "superwhisper.panel"
+        },
+        {
+          "id": "omarchy.monitor"
+        },
+        {
+          "id": "omarchy.agents"
+        },
+        {
+          "cities": [
+            {
+              "name": "New York",
+              "zone": "America/New_York"
+            },
+            {
+              "name": "Los Angeles",
+              "zone": "America/Los_Angeles"
+            },
+            {
+              "name": "Tokyo",
+              "zone": "Asia/Tokyo"
+            },
+            {
+              "name": "Beijing",
+              "zone": "Asia/Shanghai"
+            }
+          ],
+          "hour24": true,
+          "id": "omarchy.elsewhen"
+        },
+        {
+          "id": "omarchy.weather"
+        },
+        {
+          "id": "omarchy.tailscale"
+        }
+      ]
+    },
+    "position": "top"
+  },
+  "cloneSourceRestores": [
+    "dmitrylito.notifications",
+    "dmitrylito.reminders"
+  ],
+  "disabledPlugins": [
+    "omarchy.notifications",
+    "omarchy.reminders"
+  ],
+  "idle": {
+    "lock": 600,
+    "screensaver": 0
+  },
+  "plugins": [
+    {
+      "id": "dmitrylito.notifications"
+    },
+    {
+      "id": "dmitrylito.meeting-alert"
+    },
+    {
+      "id": "dmitrylito.reminders"
+    },
+    {
+      "id": "dmitrylito.window-time"
+    }
+  ],
+  "version": 1
+}
+{{ else -}}
 {
   "bar": {
     "background": "glassy",
@@ -59,11 +175,6 @@
         {
           "id": "omarchy.tray"
         },
-{{- if eq .chezmoi.arch "arm64" }}
-        {
-          "id": "superwhisper.panel"
-        },
-{{- end }}
         {
           "id": "omarchy.tailscale"
         },
@@ -112,3 +223,4 @@
   ],
   "version": 1
 }
+{{ end -}}

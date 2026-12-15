@@ -114,8 +114,8 @@ def validate_case(profile, work, hostname, staged, scratch, base_env, age):
         apple = hostname == APPLE_OMARCHY
         bindings = state[".config/hypr/bindings.lua"]["contents"]
         assert ("voxtype record" in bindings) != apple, label
-        bar = json.loads(state[".config/omarchy/shell.json"]["contents"])["bar"]["layout"]["right"]
-        assert any(widget["id"] == "superwhisper.panel" for widget in bar) == apple, label
+        bar = json.loads(state[".config/omarchy/shell.json"]["contents"])["bar"]["layout"]
+        assert any(widget["id"] == "superwhisper.panel" for widget in bar["right"] + bar["tray"]) == apple, label
         assert ("switch:on:Lid Switch" in bindings) != apple, label
         assert ("scale = 1 })" in state[".config/hypr/chezmoi.lua"]["contents"]) != apple, label
         if not debug:
