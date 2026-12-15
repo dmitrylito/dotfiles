@@ -38,6 +38,21 @@ fmt_reset() {
   [ -n "$out" ] && printf '%s' "${out# }"
 }
 
+# Time left until a resets_at value, e.g. "1hr 20m"; prints nothing if unparseable or past.
+fmt_remaining() {
+  local epoch mins hours
+  epoch=$(fmt_reset "$1" +%s)
+  [ -n "$epoch" ] || return
+  mins=$(( (epoch - $(date +%s) + 59) / 60 ))
+  [ "$mins" -gt 0 ] || return
+  hours=$(( mins / 60 ))
+  mins=$(( mins % 60 ))
+  if [ "$hours" -eq 0 ]; then printf '%dm' "$mins"
+  elif [ "$mins" -eq 0 ]; then printf '%dhr' "$hours"
+  else printf '%dhr %dm' "$hours" "$mins"
+  fi
+}
+
 join() {
   local acc=""
   for part in "$@"; do
@@ -50,8 +65,8 @@ join() {
 five_short="" five_full=""
 if [ -n "$five" ]; then
   five_short="5h: $(printf '%.0f' "$five")%"
-  reset_str=$(fmt_reset "$five_reset" +%-l:%M%p)
-  [ -n "$reset_str" ] && five_full="$five_short (resets $reset_str)" || five_full="$five_short"
+  reset_str=$(fmt_remaining "$five_reset")
+  [ -n "$reset_str" ] && five_full="$five_short (resets in $reset_str)" || five_full="$five_short"
 fi
 week_short="" week_full=""
 if [ -n "$week" ]; then
