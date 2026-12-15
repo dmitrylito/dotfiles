@@ -1,0 +1,6 @@
+discordupdater
+dotool
+etcher-bin
+nvtop
+spotify
+voxtype-bin

@@ -18,7 +18,9 @@ local unbinds = {
 	"SUPER + SHIFT + UP",
 	"SUPER + SHIFT + DOWN",
 	"SUPER + CTRL + X",
+{{- if ne .chezmoi.arch "arm64" }}
 	"ALT + Alt_R",
+{{- end }}
 	"SUPER + J",
 	"SUPER + K",
 	"SUPER + L",
@@ -70,7 +72,12 @@ o.bind(
 	"Herdr remote (choose SSH target)",
 	{ launch = "xdg-terminal-exec ~/.local/bin/herdr-remote-picker" }
 )
+{{- if eq .chezmoi.arch "arm64" }}
+-- Discord has no ARM build.
+o.bind("SUPER + SHIFT + D", "Discord", 'omarchy-launch-or-focus-webapp "Discord" "https://discord.com/channels/@me"')
+{{- else }}
 o.bind("SUPER + SHIFT + D", "Discord", 'omarchy-launch-or-focus ^discord$ "uwsm-app -- discord.desktop"')
+{{- end }}
 -- Discord registers push to mute through the GlobalShortcuts portal and reports it as not
 -- allowed until the compositor binds it. global sends activate on press and, on its own,
 -- deactivate on release. non_consuming keeps V typing in every other app.
@@ -228,7 +235,11 @@ end
 
 local function spotify_toggle()
 	if #hl.get_windows({ class = "spotify" }) == 0 then
+{{- if eq .chezmoi.arch "arm64" }}
+		hl.exec_cmd('omarchy-launch-webapp "https://open.spotify.com/"')
+{{- else }}
 		hl.exec_cmd(o.launch("spotify"))
+{{- end }}
 		spotify_reveal_when_mapped(80)
 		return
 	end
@@ -264,6 +275,7 @@ o.bind(
 -- Dictation
 -- ---------------------------------------------------------------------------
 
+{{ if ne .chezmoi.arch "arm64" -}}
 local dictation_tap_window_ms = 300
 local dictation_tap_generation = 0
 local dictation_tap_armed = false
@@ -308,6 +320,9 @@ o.bind("SUPER + Super_L", "Dictation (double-tap Super to start, tap to stop)", 
 	ignore_mods = true,
 })
 o.bind("RETURN", "Stop dictation", "voxtype record stop", { non_consuming = true }) -- re-added after omarchy's region picker tears down; see chezmoi.lua
+{{- else -}}
+-- Apple Silicon dictates with Superwhisper through Omarchy's own keys (Alt + Space, Right Alt).
+{{- end }}
 
 -- ---------------------------------------------------------------------------
 -- System
@@ -320,6 +335,7 @@ o.rebind("SUPER + M", "Show key bindings", "omarchy-menu-keybindings")
 {{- end }}
 o.bind("SUPER + CTRL + ALT + L", "Suspend", "systemctl suspend", { locked = true })
 
+{{ if ne .chezmoi.arch "arm64" -}}
 -- This host never sleeps or locks (system/install-never-sleep.sh): closing the
 -- lid only blanks the panel. Omarchy's lid-close bind is replaced because it
 -- locks when no external monitor is connected; its lid-open bind still runs.
@@ -331,6 +347,9 @@ o.bind(
 	{ locked = true }
 )
 o.bind("switch:off:Lid Switch", nil, hl.dsp.dpms({ action = "enable", monitor = "eDP-1" }), { locked = true })
+{{- else -}}
+-- Apple Silicon sleeps normally, so Omarchy's lid binds stay.
+{{- end }}
 
 -- Dictation keys from before Alt + Space and Right Alt became the defaults.
 -- Remove these lines to give the keys back to applications.

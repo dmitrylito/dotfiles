@@ -209,7 +209,8 @@ prevents reconciliation transactions from being published back as new intent.
 
 ## Validation before applying
 
-Validate all 16 cases (omarchy, debug, server and mac, plus fcoffice and DLCO-1/2/3, each
+Validate all 18 cases (omarchy, debug, server and mac, plus fcoffice, the Apple Silicon
+Omarchy laptop and DLCO-1/2/3, each
 with work off and on),
 then preview only the intended targets on the active machine:
 

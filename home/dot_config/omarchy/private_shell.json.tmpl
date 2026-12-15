@@ -59,6 +59,11 @@
         {
           "id": "omarchy.tray"
         },
+{{- if eq .chezmoi.arch "arm64" }}
+        {
+          "id": "superwhisper.panel"
+        },
+{{- end }}
         {
           "id": "omarchy.tailscale"
         },

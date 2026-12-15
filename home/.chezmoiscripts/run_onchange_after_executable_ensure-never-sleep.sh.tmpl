@@ -1,8 +1,10 @@
-{{- if and (eq (.profile | lower) "omarchy") (not (dig "debug" false .)) -}}
+{{- if and (eq (.profile | lower) "omarchy") (not (dig "debug" false .)) (ne .chezmoi.arch "arm64") -}}
 #!/bin/sh
 # Keep this host from ever sleeping: every sleep target masked and logind
 # ignoring the lid and sleep keys (system/30-never-sleep.conf). The lid only
 # blanks the laptop panel, via the Lid Switch binds in hypr/bindings.lua.
+#
+# Skipped on Apple Silicon laptops (arm64), which suspend on lid close.
 #
 # Usage: not run by hand. chezmoi runs it during `apply` whenever the drop-in
 #        or installer changes (hashes below). To install directly:

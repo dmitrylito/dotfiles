@@ -130,6 +130,21 @@
 .local/share/dbus-1/
 {{ end }}
 
+{{ if and (eq $profile "omarchy") (eq .chezmoi.arch "arm64") }}
+# Omarchy on Apple Silicon (Asahi). Dictation is Superwhisper, so Voxtype and the
+# dotool daemon that types for it stay off. autoframe needs v4l2loopback and
+# noisetorch its desktop mics; without them both units only wait or restart forever.
+.config/voxtype/
+.config/systemd/user/dotoold.service
+.config/systemd/user/graphical-session.target.wants/dotoold.service
+.local/bin/autoframe
+.config/systemd/user/autoframe.service
+.config/systemd/user/graphical-session.target.wants/autoframe.service
+.config/systemd/user/noisetorch.service
+.config/systemd/user/graphical-session.target.wants/noisetorch.service
+.config/systemd/user/pipewire-pulse.service.d/
+{{ end }}
+
 {{ if and (not $work) (ne .chezmoi.hostname "DLCO-1") }}
 # FC API login for fc-daily-report: work machines, plus DLCO-1, where the daily-report
 # skill and the ops center (which holds the same login) run.

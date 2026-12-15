@@ -47,7 +47,12 @@ for key, direction in pairs({ LEFT = "left", RIGHT = "right", UP = "up", DOWN = 
 end
 {{- end }}
 
+{{ if ne .chezmoi.arch "arm64" -}}
 hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1 })
+{{- else -}}
+-- Apple Silicon: the built-in panel needs scale 2, so Omarchy's automatic scale and
+-- monitors.lua stay in charge.
+{{- end }}
 
 -- The LG dual-mode panel switches between 4K@144 and 1080p@480 in its own OSD;
 -- Hyprland only sees the mode change, so scale and position have to follow it.
@@ -95,6 +100,10 @@ hl.on("monitor.layout_changed", configure_lg_dual_mode)
 -- is how work-mode starts it). SUPER + D reveals it after a cold launch instead --
 -- see spotify_toggle in bindings.lua. Nothing autostarts spotify.
 o.window({ class = "^(spotify)$" }, { workspace = "special:spotify silent" })
+{{- if eq .chezmoi.arch "arm64" }}
+-- Spotify has no ARM build; SUPER + D opens the web player there.
+o.window({ class = "^chrome-open\\.spotify\\.com.*$" }, { workspace = "special:spotify silent" })
+{{- end }}
 
 -- The Spotify scratchpad is a centered panel the size of a lone herdr console
 -- (LONE in qconsole.lua; keep the two equal). Sized by gaps refitted to the monitor
@@ -149,6 +158,7 @@ o.window({ class = "^(com\\.mitchellh\\.ghostty)$", title = "^.+: .+$" }, { focu
 -- per-window no_warps, so stop the activation focus instead.
 o.window({ class = "^(chromium|google-chrome)$" }, { focus_on_activate = false })
 
+{{ if ne .chezmoi.arch "arm64" -}}
 -- Omarchy's region picker binds a bare RETURN while its slurp "selection" layer is up,
 -- replacing our dictation-stop bind, and its teardown removes only its own handle -- so
 -- ours never comes back. Re-add it once the picker is gone (this module loads after
@@ -169,6 +179,7 @@ hl.on("layer.closed", function(layer)
 		end
 	end
 end)
+{{- end }}
 
 -- Omarchy defaults GDK_SCALE to 2 until a scale is saved in its display panel,
 -- which blows XWayland GTK apps (Bambu Studio) up 2x on scale-1 monitors.

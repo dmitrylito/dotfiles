@@ -32,7 +32,9 @@ names "$PKG/common/pacman.txt" "$PKG/common/aur.txt" \
     <(awk '/^    common_linux_packages:/{f=1; next} f && /^      - /{print $2; next} f{exit}' "$SRC/playbook.yml") \
     > "$TMP/shared"
 names "$TMP/shared" "$HOST_DIR/pacman.txt" "$HOST_DIR/aur.txt" > "$TMP/declared"
-names "$PKG/removed.txt" "$HOST_DIR/removed.txt" > "$TMP/removed"
+# A host's own lists outrank the global removed.txt (same rule as playbook.yml).
+names "$HOST_DIR/pacman.txt" "$HOST_DIR/aur.txt" > "$TMP/host_declared"
+{ comm -23 <(names "$PKG/removed.txt") "$TMP/host_declared"; names "$HOST_DIR/removed.txt"; } | sort -u > "$TMP/removed"
 names "$HOST_DIR/ignored.txt" > "$TMP/ignored"
 names /usr/share/omarchy/install/omarchy-base.packages /usr/share/omarchy/install/omarchy-other.packages > "$TMP/omarchy"
 pacman -Qq | sort > "$TMP/installed"

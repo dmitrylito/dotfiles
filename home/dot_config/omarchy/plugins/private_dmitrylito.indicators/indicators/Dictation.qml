@@ -25,8 +25,8 @@ BarIndicator {
 
   Process {
     // omarchy-voxtype-status was dropped from Omarchy edge. The loop re-attaches
-    // after the voxtype daemon restarts and --follow exits.
-    command: ["bash", "-c", "while :; do voxtype status --follow --format json; sleep 2; done"]
+    // after the voxtype daemon restarts and --follow exits. Hosts without voxtype skip it.
+    command: ["bash", "-c", "command -v voxtype >/dev/null || exit 0; while :; do voxtype status --follow --format json; sleep 2; done"]
     running: true
     stdout: SplitParser {
       onRead: function(data) { root.update(data) }

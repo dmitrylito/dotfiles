@@ -28,6 +28,7 @@ ENCRYPTED_FIXTURES = {
     "secrets/codex-config-baseline.toml.age": (FIXTURES / "codex-config.toml").read_text(),
 }
 COMMAND_TIMEOUT = 120
+APPLE_OMARCHY = "dmitrylito-apple-macbookpro"
 
 
 def run(command, env, cwd, input=None):
@@ -77,7 +78,7 @@ def validate_case(profile, work, hostname, staged, scratch, base_env, age):
         "git": {"autoCommit": False, "autoPush": False},
     }
     (config_dir / "chezmoi.json").write_text(json.dumps(config))
-    override = json.dumps({"chezmoi": {"hostname": hostname, "os": "darwin" if profile == "mac" else "linux"}})
+    override = json.dumps({"chezmoi": {"hostname": hostname, "os": "darwin" if profile == "mac" else "linux", "arch": "arm64" if profile == "mac" or hostname == APPLE_OMARCHY else "amd64"}})
     command = ["chezmoi", "--no-tty", "--override-data", override]
     print(f"validating {label}", flush=True)
     rendered_config = run(
@@ -109,6 +110,23 @@ def validate_case(profile, work, hostname, staged, scratch, base_env, age):
                        ".local/bin/moshi-hook-claude-guard", ".config/nvim/init.lua", ".config/git/config"):
             assert target in state, f"{label}: {target}"
     assert (".config/hypr/hyprland.lua" in state) == (profile == "omarchy"), label
+    if profile == "omarchy":
+        apple = hostname == APPLE_OMARCHY
+        bindings = state[".config/hypr/bindings.lua"]["contents"]
+        assert ("voxtype record" in bindings) != apple, label
+        bar = json.loads(state[".config/omarchy/shell.json"]["contents"])["bar"]["layout"]["right"]
+        assert any(widget["id"] == "superwhisper.panel" for widget in bar) == apple, label
+        assert ("switch:on:Lid Switch" in bindings) != apple, label
+        assert ("scale = 1 })" in state[".config/hypr/chezmoi.lua"]["contents"]) != apple, label
+        if not debug:
+            for target in (".config/voxtype/config.toml", ".config/systemd/user/dotoold.service",
+                           ".config/systemd/user/autoframe.service", ".config/systemd/user/noisetorch.service"):
+                assert (target in state) != apple, f"{label}: {target}"
+        sleep_script = run(
+            command + ["execute-template"], env, home,
+            (staged / "home/.chezmoiscripts/run_onchange_after_executable_ensure-never-sleep.sh.tmpl").read_text(),
+        )
+        assert bool(sleep_script.strip()) == (not debug and not apple), f"{label}: never-sleep"
     assert (".config/systemd/user/cer-production-watch.service" in state) == (profile == "server" and hostname == "DLCO-3"), f"{label}: production service routing"
     assert (".config/secrets/github-mcp.env" in state) == (profile == "server"), label
     if profile == "server":
@@ -216,7 +234,7 @@ def main():
         upstream = Path(env["OMARCHY_PATH"]) / "config/hypr/hyprland.lua"
         upstream.parent.mkdir(parents=True)
         shutil.copyfile(FIXTURES / "hyprland.lua", upstream)
-        for profile, hostname in (("omarchy", "validation-host"), ("debug", "validation-host"), ("server", "validation-host"), ("mac", "validation-host"), ("omarchy", "fcoffice"), ("server", "DLCO-1"), ("server", "DLCO-2"), ("server", "DLCO-3")):
+        for profile, hostname in (("omarchy", "validation-host"), ("debug", "validation-host"), ("server", "validation-host"), ("mac", "validation-host"), ("omarchy", "fcoffice"), ("omarchy", APPLE_OMARCHY), ("server", "DLCO-1"), ("server", "DLCO-2"), ("server", "DLCO-3")):
             for work in (False, True):
                 validate_case(profile, work, hostname, staged, scratch, env, age)
         if args.installed_omarchy:
@@ -224,7 +242,7 @@ def main():
             contents = run([sys.executable, str(staged / "home/dot_config/hypr/modify_hyprland.lua")], env | {"OMARCHY_PATH": str(installed)}, home, "")
             check_syntax("hyprland.lua", contents, env, home)
             print(f"installed Omarchy entrypoint validated: {installed}")
-    print("all 16 fixture-based profile/role/host combinations passed")
+    print("all 18 fixture-based profile/role/host combinations passed")
 
 
 if __name__ == "__main__":

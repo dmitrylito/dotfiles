@@ -16,7 +16,8 @@ single-command setup flow.
 - `omarchy/common/{pacman,aur}.txt`: installed on every Omarchy host.
 - `omarchy/<hostname>/{pacman,aur}.txt`: installed on that host too (hardware,
   GPU stacks, role-specific tools).
-- `omarchy/removed.txt`: uninstalled on every Omarchy host and never installed.
+- `omarchy/removed.txt`: uninstalled on every Omarchy host and never installed,
+  except where a host declares the package in its own `pacman.txt` or `aur.txt`.
 - `omarchy/<hostname>/removed.txt`: the same for one host; also keeps a
   `common/` entry off that host.
 - `omarchy/<hostname>/ignored.txt`: installed there but deliberately untracked;
@@ -43,6 +44,11 @@ the NVIDIA stack. Every server boots Limine into the linux-lts UKI
 Omarchy does not prune by absence. Server pruning is constrained to the shared and per-host declarations;
 required undeclared packages are retained and marked as dependencies, and
 makepkg `-debug` companions (now disabled in `/etc/makepkg.conf`) are removed.
+
+`dmitrylito-apple-macbookpro` is Omarchy on Apple Silicon. Its `removed.txt` keeps off
+the `common/` packages with no ARM build, and Voxtype (it dictates with Superwhisper);
+its `pacman.txt` keeps `foot`, which `superwhisper-bin` depends on. Templates gate the
+same machine on `.chezmoi.arch` being `arm64` within the `omarchy` profile.
 
 ## Regeneration
 
