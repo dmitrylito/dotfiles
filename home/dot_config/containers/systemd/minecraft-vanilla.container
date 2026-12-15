@@ -12,7 +12,7 @@ Environment=EULA=TRUE
 Environment=TYPE=VANILLA
 # LATEST follows Mojang releases: a restart after a release upgrades the world in place.
 Environment=VERSION=LATEST
-Environment=MEMORY=4G
+Environment=MEMORY=8G
 Environment=TZ=America/New_York
 
 HealthCmd=mc-health
