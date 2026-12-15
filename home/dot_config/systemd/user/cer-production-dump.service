@@ -1,0 +1,12 @@
+[Unit]
+Description=Dump the CER production database to the Shared Drive
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/.config/cer-production/deploy.env
+ExecStart=%h/.local/libexec/cer-production/dump-production.sh
+TimeoutStartSec=1h
+Nice=10
+UMask=0077
