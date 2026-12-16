@@ -55,7 +55,7 @@ readonly PREDEPLOY_DUMP_RETENTION PENDING_DUMP_RETENTION
 [[ -r "$KNOWN_HOSTS_FILE" ]] || fail "Missing SSH known_hosts file: $KNOWN_HOSTS_FILE"
 [[ -x "$SCRIPT_DIR/dump-database.sh" ]] || fail "Missing $SCRIPT_DIR/dump-database.sh."
 
-mkdir -p "$STATE_DIR" "$RELEASES_DIR" "$IO_DIR" "$PENDING_DUMPS_DIR" "$VERIFIED_DUMPS_DIR"
+mkdir -p "$STATE_DIR" "$RELEASES_DIR" "$IO_DIR/mailers" "$PENDING_DUMPS_DIR" "$VERIFIED_DUMPS_DIR"
 exec 9>"$STATE_DIR/deploy.lock"
 if ! flock -n 9; then
   echo "Another CER production deployment is already running."

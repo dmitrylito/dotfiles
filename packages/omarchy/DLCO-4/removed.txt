@@ -1,8 +1,12 @@
+amd-ucode
+cuda
+cudnn
 dell-xps-touchpad-haptics
 hyprpwcenter
 linux-headers
 lsp-plugins-lv2
 matugen
+migraphx
 openrgb
 qmk-hid
 qt6ct
