@@ -28,6 +28,10 @@ hl.config({
 		},
 	},
 })
+{{- if eq .chezmoi.hostname "DLCO-5" }}
+
+hl.device({ name = "apple-mtp-multi-touch", sensitivity = 0 })
+{{- end }}
 
 o.window({ class = "(Alacritty|kitty|foot)" }, { scroll_touchpad = 1.5 })
 o.window({ class = "com.mitchellh.ghostty" }, { scroll_touchpad = 0.2 })
