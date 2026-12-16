@@ -2,6 +2,7 @@ discordupdater
 dotnet-runtime-bin
 dotool
 etcher-bin
+fcitx5-table-extra
 nvtop
 spotify
 voxtype-bin

@@ -1,0 +1,15 @@
+archlinuxarm-keyring
+aurora-bless
+aurora-fwextract
+avd-fw
+base
+fprintd
+gst-plugin-pipewire
+libva-v4l2_request-avd
+linux-aurora-headers
+omarchy-aurora-firmware
+omarchy-mac
+usbutils
+wf-recorder
+widevine
+zram-generator
