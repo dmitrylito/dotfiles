@@ -43,6 +43,7 @@
 
 {{ if ne $profile "omarchy" }}
 .claude/rules/hyprland.md
+.config/gtk-3.0/settings.ini
 .config/hypr/
 .config/voxtype/
 .config/omarchy/
