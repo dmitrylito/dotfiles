@@ -1,4 +1,6 @@
-easyeffects
+bambustudio-bin
+lazydocker
 linux-omarchy-v4l2loopback
+migraphx
 openrgb
 steam

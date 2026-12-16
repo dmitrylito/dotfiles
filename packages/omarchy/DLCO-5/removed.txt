@@ -1,4 +1,5 @@
 discordupdater
+dotnet-runtime-bin
 dotool
 etcher-bin
 nvtop

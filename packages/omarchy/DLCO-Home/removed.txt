@@ -1,9 +1,14 @@
+crush-bin
 dell-xps-touchpad-haptics
 dell-xps13-sidecar-amps
 egl-wayland
 freerdp
+github-copilot-cli
+jdk17-openjdk
+kdenlive
 lact
 lsp-plugins-lv2
+moonlight-qt
 openbsd-netcat
 qmk-hid
 slack-desktop
