@@ -1,4 +1,4 @@
-{{- /* The Apple Silicon laptop keeps its own bar layout; edit the matching block. */ -}}
+{{- /* The Apple Silicon laptop and host omarchy keep their own bar layouts; edit the matching block. */ -}}
 {{ if eq .chezmoi.arch "arm64" -}}
 {
   "bar": {
@@ -93,6 +93,117 @@
     "omarchy.notifications",
     "omarchy.reminders"
   ],
+  "idle": {
+    "lock": 600,
+    "screensaver": 0
+  },
+  "plugins": [
+    {
+      "id": "dmitrylito.notifications"
+    },
+    {
+      "id": "dmitrylito.meeting-alert"
+    },
+    {
+      "id": "dmitrylito.reminders"
+    },
+    {
+      "id": "dmitrylito.window-time"
+    }
+  ],
+  "version": 1
+}
+{{ else if eq .chezmoi.hostname "omarchy" -}}
+{
+  "bar": {
+    "background": "none",
+    "centerAnchor": "omarchy.clock",
+    "layout": {
+      "center": [
+        {
+          "id": "dmitrylito.indicators"
+        },
+        {
+          "id": "omarchy.keyboard-layout"
+        }
+      ],
+      "centerBegin": [],
+      "centerEnd": [
+        {
+          "format": "ddd d MMM HH:mm",
+          "formatAlt": "d MMMM 'W'ww yyyy",
+          "id": "omarchy.clock",
+          "verticalFormat": "HH\n—\nmm"
+        }
+      ],
+      "left": [
+        {
+          "id": "omarchy.menu"
+        },
+        {
+          "id": "omarchy.workspaces"
+        }
+      ],
+      "right": [
+        {
+          "id": "omarchy.tray"
+        },
+        {
+          "id": "omarchy.tailscale"
+        },
+        {
+          "id": "omarchy.agents"
+        },
+        {
+          "id": "omarchy.monitor"
+        },
+        {
+          "id": "omarchy.power"
+        },
+        {
+          "cities": [
+            {
+              "name": "New York",
+              "zone": "America/New_York"
+            },
+            {
+              "name": "Los Angeles",
+              "zone": "America/Los_Angeles"
+            },
+            {
+              "name": "Tokyo",
+              "zone": "Asia/Tokyo"
+            },
+            {
+              "name": "Beijing",
+              "zone": "Asia/Shanghai"
+            }
+          ],
+          "hour24": true,
+          "id": "omarchy.elsewhen"
+        },
+        {
+          "id": "omarchy.system-update"
+        },
+        {
+          "id": "omacom.notification-center"
+        }
+      ],
+      "tray": []
+    },
+    "position": "top"
+  },
+  "cloneSourceRestores": [
+    "dmitrylito.notifications",
+    "dmitrylito.reminders"
+  ],
+  "disabledPlugins": [
+    "omarchy.notifications",
+    "omarchy.reminders"
+  ],
+  "dock": {
+    "visibility": "hidden"
+  },
   "idle": {
     "lock": 600,
     "screensaver": 0

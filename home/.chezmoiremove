@@ -14,6 +14,9 @@
 .config/nvim/plugin/after/transparency.lua
 .config/containers/systemd/scrypted.container
 .local/bin/claude-prune-agents
+.config/systemd/user/claude-prune-agents.service
+.config/systemd/user/claude-prune-agents.timer
+.config/systemd/user/timers.target.wants/claude-prune-agents.timer
 .local/bin/rff
 .local/bin/import-db-fast
 .local/bin/lid-guard

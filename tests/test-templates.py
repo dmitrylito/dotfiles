@@ -225,7 +225,7 @@ def main():
         }
         identity = scratch / "identity.txt"
         run(["chezmoi", "age-keygen", "-o", str(identity)], env, home)
-        recipient = run(["chezmoi", "age-keygen", "-y", str(identity)], env, home).strip()
+        recipient = next(line.split(": ", 1)[1] for line in identity.read_text().splitlines() if line.startswith("# public key: "))
         age = {"identity": str(identity), "recipient": recipient}
         config_dir = home / ".config/chezmoi"
         config_dir.mkdir(parents=True)
