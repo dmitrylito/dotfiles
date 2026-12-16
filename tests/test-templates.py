@@ -121,7 +121,7 @@ def validate_case(profile, work, hostname, staged, scratch, base_env, age):
         assert ("scale = 1 })" in state[".config/hypr/chezmoi.lua"]["contents"]) != apple, label
         if not debug:
             for target in (".config/voxtype/config.toml", ".config/systemd/user/dotoold.service",
-                           ".config/systemd/user/autoframe.service", ".config/systemd/user/noisetorch.service"):
+                           ".config/systemd/user/autoframe.service"):
                 assert (target in state) != apple, f"{label}: {target}"
         sleep_script = run(
             command + ["execute-template"], env, home,

@@ -74,16 +74,12 @@
 .config/claude-desktop-flags.conf
 .local/bin/hypr-testbed
 .local/share/hypr-testbed/
-.local/bin/input-remapper-control
-.local/bin/input-remapper-gtk
 .local/bin/nautilus
 .local/share/dbus-1/
 .local/bin/autoframe
 .config/systemd/user/autoframe.service
-.config/systemd/user/noisetorch.service
 .local/bin/window-time
 .config/systemd/user/window-time.service
-.config/systemd/user/pipewire-pulse.service.d/
 {{ end }}
 
 {{ if $debug }}
@@ -96,13 +92,10 @@
 .config/systemd/user/moshi-hook.service.d/
 .config/systemd/user/moshi-transcript-repair.service
 .config/systemd/user/moshi-transcript-repair.timer
-.config/systemd/user/noisetorch.service
-.config/systemd/user/pipewire-pulse.service.d/
 .config/systemd/user/rclone-gdrive.service
 .config/systemd/user/window-time.service
 .config/systemd/user/graphical-session.target.wants/autoframe.service
 .config/systemd/user/graphical-session.target.wants/dotoold.service
-.config/systemd/user/graphical-session.target.wants/noisetorch.service
 .config/systemd/user/graphical-session.target.wants/rclone-gdrive.service
 .config/systemd/user/graphical-session.target.wants/window-time.service
 .config/systemd/user/timers.target.wants/meeting-alert-sync.timer
@@ -118,8 +111,6 @@
 .config/chromium/
 .config/google-chrome/NativeMessagingHosts/dev.dmitrylito.window_time.json
 .local/bin/autoframe
-.local/bin/input-remapper-control
-.local/bin/input-remapper-gtk
 .local/bin/meeting-alert
 .local/bin/moshi-transcript-repair
 .local/bin/nautilus
@@ -132,17 +123,14 @@
 
 {{ if and (eq $profile "omarchy") (eq .chezmoi.arch "arm64") }}
 # Omarchy on Apple Silicon (Asahi). Dictation is Superwhisper, so Voxtype and the
-# dotool daemon that types for it stay off. autoframe needs v4l2loopback and
-# noisetorch its desktop mics; without them both units only wait or restart forever.
+# dotool daemon that types for it stay off. autoframe needs v4l2loopback;
+# without it the unit only restarts forever.
 .config/voxtype/
 .config/systemd/user/dotoold.service
 .config/systemd/user/graphical-session.target.wants/dotoold.service
 .local/bin/autoframe
 .config/systemd/user/autoframe.service
 .config/systemd/user/graphical-session.target.wants/autoframe.service
-.config/systemd/user/noisetorch.service
-.config/systemd/user/graphical-session.target.wants/noisetorch.service
-.config/systemd/user/pipewire-pulse.service.d/
 {{ end }}
 
 {{ if and (not $work) (ne .chezmoi.hostname "DLCO-1") }}
@@ -188,9 +176,17 @@
 .config/systemd/user/graphical-session.target.wants/omarchy-lock-dpms-guard.service
 {{ end }}
 
-{{ if and (eq $profile "omarchy") (eq .chezmoi.hostname "DLCO-Home") }}
-# input-remapper is not installed on this desktop, only on fcoffice.
+# These follow the installed package, wherever that is. stat, not lookPath: the
+# input-remapper wrapper in ~/.local/bin would count as installed.
+{{ if not (stat "/usr/bin/input-remapper-control") }}
 .config/autostart/input-remapper-autoload.desktop
+.local/bin/input-remapper-control
+.local/bin/input-remapper-gtk
+{{ end }}
+{{ if not (stat "/usr/bin/noisetorch") }}
+.config/systemd/user/noisetorch.service
+.config/systemd/user/graphical-session.target.wants/noisetorch.service
+.config/systemd/user/pipewire-pulse.service.d/
 {{ end }}
 
 {{ if ne $profile "mac"}}
