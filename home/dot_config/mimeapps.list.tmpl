@@ -1,34 +1,13 @@
+{{- $browser := "chromium.desktop" -}}
+{{- if lookPath "google-chrome-stable" }}{{ $browser = "google-chrome.desktop" }}{{ end -}}
+# Overrides only. Folders, PDFs, images and text use Omarchy's own defaults in
+# /usr/share/applications/mimeapps.list.
 [Default Applications]
-text/plain=nvim.desktop
-text/english=nvim.desktop
-text/x-makefile=nvim.desktop
-text/x-c++hdr=nvim.desktop
-text/x-c++src=nvim.desktop
-text/x-chdr=nvim.desktop
-text/x-csrc=nvim.desktop
-text/x-java=nvim.desktop
-text/x-moc=nvim.desktop
-text/x-pascal=nvim.desktop
-text/x-tcl=nvim.desktop
-text/x-tex=nvim.desktop
-application/x-shellscript=nvim.desktop
-text/x-c=nvim.desktop
-text/x-c++=nvim.desktop
-application/xml=nvim.desktop
-text/xml=nvim.desktop
-inode/directory=org.gnome.Nautilus.desktop
-image/png=imv.desktop
-image/jpeg=imv.desktop
-image/gif=imv.desktop
-image/webp=imv.desktop
-image/bmp=imv.desktop
-image/tiff=imv.desktop
-application/pdf=org.gnome.Evince.desktop
-text/html=google-chrome.desktop
-x-scheme-handler/http=google-chrome.desktop
-x-scheme-handler/https=google-chrome.desktop
-x-scheme-handler/about=google-chrome.desktop
-x-scheme-handler/unknown=google-chrome.desktop
+text/html={{ $browser }}
+x-scheme-handler/http={{ $browser }}
+x-scheme-handler/https={{ $browser }}
+x-scheme-handler/about={{ $browser }}
+x-scheme-handler/unknown={{ $browser }}
 video/mp4=mpv.desktop
 video/x-msvideo=mpv.desktop
 video/x-matroska=mpv.desktop
