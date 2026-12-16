@@ -275,6 +275,8 @@ DISABLED_PLUGINS = (
     # ~/.claude/projects/-tmp-remember-summarizer-cwd-* dir per run.
     "remember@claude-plugins-official",
 {{- if eq (.profile | lower) "omarchy" }}
+    # Agents elevate with pkexec through Omarchy's Polkit dialog here (agent-privilege.md).
+    "cc-askpass@cc-askpass",
     "claude-code-setup@claude-plugins-official",
     "claude-md-management@claude-plugins-official",
     "code-simplifier@claude-plugins-official",
