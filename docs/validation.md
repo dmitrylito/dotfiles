@@ -24,7 +24,7 @@ Coverage includes:
 
 - `omarchy`, `debug`, `server`, and `mac`, each with `work=false` and `work=true`.
 - `tests/test-opencode-statusline.mjs` under `node --test`, when node is on PATH.
-- `fcoffice` and `dmitrylito-apple-macbookpro` (arm64) Omarchy, and `DLCO-1`, `DLCO-2`, and `DLCO-3` server, each with both work roles.
+- `fcoffice` and `dlco-5` (arm64) Omarchy, and `DLCO-1`, `DLCO-2`, and `DLCO-3` server, each with both work roles.
 - Initialization-template TOML and rendered Bash/Zsh, Python, Lua, and TOML syntax.
 - Modifier Python syntax, Claude settings JSON, profile tool ownership, Arch plugin
   gating, home-path rendering, production-service routing, media host ownership and storage paths, and workstation GPU gating.

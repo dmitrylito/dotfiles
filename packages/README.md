@@ -45,7 +45,7 @@ Omarchy does not prune by absence. Server pruning is constrained to the shared a
 required undeclared packages are retained and marked as dependencies, and
 makepkg `-debug` companions (now disabled in `/etc/makepkg.conf`) are removed.
 
-`dmitrylito-apple-macbookpro` is Omarchy on Apple Silicon. Its `removed.txt` keeps off
+`dlco-5` is Omarchy on Apple Silicon. Its `removed.txt` keeps off
 the `common/` packages with no ARM build, and Voxtype (it dictates with Superwhisper);
 its `pacman.txt` keeps `foot`, which `superwhisper-bin` depends on. Templates gate the
 same machine on `.chezmoi.arch` being `arm64` within the `omarchy` profile.
