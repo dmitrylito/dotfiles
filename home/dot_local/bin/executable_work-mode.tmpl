@@ -5,7 +5,7 @@
 {{- if eq .chezmoi.hostname "fcoffice" }}
 #   ws 1 : work browser (Chrome or Chromium, "Work" profile) | FC Gmail
 #   ws 3 : Linear | FC Tasks over FC Chat | Dialpad
-{{- else if eq .chezmoi.hostname "omarchy" }}
+{{- else if eq .chezmoi.hostname "DLCO-Home" }}
 #   ws 1 : work browser (Chrome or Chromium, "Work" profile) | FC Gmail
 #   ws 2 : FC Chat over Dialpad
 #   ws 3 : Linear | FC Tasks
@@ -93,7 +93,7 @@ APPS=(
 {{- end }}
   'DL-Chrome-Work.desktop|1|'
   'FC-Dialpad.desktop|2|'
-{{- if or (eq .chezmoi.hostname "omarchy") (eq .chezmoi.hostname "fcoffice") }}
+{{- if or (eq .chezmoi.hostname "DLCO-Home") (eq .chezmoi.hostname "fcoffice") }}
   'FC-Gmail.desktop|1|'
 {{- else }}
   'FC-Gmail.desktop|2|'
@@ -113,7 +113,7 @@ LAYOUT_2='Linear.desktop | FC-Tasks.desktop,FC-Chat.desktop | FC-Dialpad.desktop
 WIDTHS_2=(0.2254 0.5509)
 LAYOUT_3=''
 WIDTHS_3=()
-{{- else if eq .chezmoi.hostname "omarchy" }}
+{{- else if eq .chezmoi.hostname "DLCO-Home" }}
 LAYOUT_1='DL-Chrome-Work.desktop | FC-Gmail.desktop'
 WIDTHS_1=(0.698)
 LAYOUT_2='FC-Chat.desktop,FC-Dialpad.desktop'
