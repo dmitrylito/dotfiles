@@ -12,7 +12,7 @@ three transcript entries — the discarded response, the instruction, and the re
 re-sent on every later turn, with autoCompact off, and no hook output field can delete a
 message once written. Warnings were no use to him either. So Stop runs `observe`: it records
 what the contract would have caught and writes nothing at all. Enforcement is now purely
-preventative, via the Terse output style, which carries style-rules.md in the system prompt.
+preventative, via rules/communication.md, which every session loads.
 
 `check` and `check-fast` keep the blocking behaviour and are left unwired, for testing and in
 case he wants enforcement back. Re-enable by putting "Stop": ("check", 20) in STYLE_HOOKS in
@@ -28,9 +28,8 @@ Env:
     STYLE_GUARD=0        disable everything
     STYLE_GUARD_GROUNDING=0  keep the word checks, skip path verification
 
-`inject` deliberately does NOT re-send style-rules.md: the Terse output style already
-includes that same file, so the full text is in the system prompt and sending it again each
-turn paid for the same tokens twice. What ships per turn is REMINDER — the failure modes the
+`inject` deliberately does NOT re-send style-rules.md: rules/communication.md already carries
+the contract in every session, so sending it again each turn paid for the same tokens twice. What ships per turn is REMINDER — the failure modes the
 verdict log actually shows — while `check` still judges against the full file.
 
 Every checked response appends one line to $XDG_STATE_HOME/claude-style-guard/verdicts.jsonl
@@ -102,7 +101,7 @@ PREAMBLE = re.compile(
 )
 
 
-REMINDER = """Output contract (full text is in your system prompt; these are the parts that
+REMINDER = """Output contract (full text is in rules/communication.md; these are the parts that
 actually get missed): answer first and only once — no preamble, no closing recap; prefer
 short bullets over paragraphs; state only what you ran or read, and say "unverified" when you
 did not; plain words, no banned filler; report changes as `file:line`; keep every caveat."""

@@ -1,8 +1,8 @@
 # Say it plainly
 
-These rules are prevention, not enforcement. `~/.claude/hooks/style-rules.md` is included
-verbatim by the Terse output style, so the contract sits in the system prompt; a short
-reminder is re-sent each prompt. **Nothing blocks or rewrites a response** — a rewrite left
+These rules are prevention, not enforcement. The active output style is the
+built-in Concise; this file carries the contract, and a short reminder is re-sent each
+prompt. `~/.claude/hooks/style-rules.md` is the copy the Stop hook judges against. **Nothing blocks or rewrites a response** — a rewrite left
 the discarded text, the instruction and the replacement all in the transcript, re-sent every
 later turn. The Stop hook only records what it would have caught. Getting it right the first
 time is the whole mechanism. Edit `style-rules.md` and this file together or they drift.

@@ -56,7 +56,7 @@ STYLE_GUARD = "python3 '" + HOME + "/.claude/hooks/style-guard.py' "
 # event -> (mode, timeout). NOTHING here may block: a Stop rewrite left the discarded
 # response, the instruction and the rewrite all in the transcript, re-sent every later turn.
 # Stop is `observe`, which records to the verdict log and writes no output. SubagentStop is
-# gone. The contract is enforced preventatively by the Terse output style instead.
+# gone. The contract is carried by rules/communication.md instead.
 STYLE_HOOKS = {
     "UserPromptSubmit": ("inject", 15),
     "Stop": ("observe", 15),
@@ -306,9 +306,7 @@ DISABLED_PLUGINS = (
 )
 
 ENFORCED_SCALARS = {
-    # Terse ships in dot_claude/output-styles and carries Proactive's execution guidance in
-    # its own text, so switching away from the built-in style loses nothing.
-    "outputStyle": "Terse",
+    "outputStyle": "Concise",
     "editorMode": "normal",
     "remoteControlAtStartup": True,
     "spinnerTipsEnabled": False,

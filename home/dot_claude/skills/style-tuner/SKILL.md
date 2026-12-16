@@ -8,9 +8,9 @@ description: Tune Dmitry's output contract from evidence. Use when asked to impr
 The contract lives in `~/.claude/hooks/style-rules.md`. `~/.claude/hooks/style-guard.py`
 runs on Stop in `observe` mode: it records violations to the verdict log and writes nothing,
 so tuning the rules is the ONLY way output changes. Never rewire it to block — see the
-constraint at the bottom. That one file is the single source of truth: the Terse
-output style includes it verbatim, so editing it changes the system prompt, and the Stop
-hook judges against it. Never hand-edit `~/.claude/` — everything here is chezmoi-managed
+constraint at the bottom. The Stop hook judges against that file, but the active
+output style is the built-in Concise, so sessions only see the contract through
+`~/.claude/rules/communication.md`: edit both together or a change has no effect on output. Never hand-edit `~/.claude/` — everything here is chezmoi-managed
 under `~/.local/share/chezmoi/home/dot_claude/`.
 
 ## Run the miner first, always
