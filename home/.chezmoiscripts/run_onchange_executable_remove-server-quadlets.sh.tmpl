@@ -1,0 +1,31 @@
+{{- if eq (.profile | lower) "omarchy" -}}
+#!/usr/bin/env bash
+# Stop and delete server-only Podman quadlets left on a desktop from before
+# .chezmoiignore gated them. .chezmoiremove cannot do it: ignored targets are never removed.
+#
+# Usage: not run by hand. chezmoi runs it during `apply` whenever it changes.
+set -euo pipefail
+
+dir="$HOME/.config/containers/systemd"
+[[ -d $dir ]] || exit 0
+
+units=()
+for name in audiobookshelf calibre-web flaresolverr gluetun homepage lidarr minecraft plex \
+	prowlarr qbittorrent radarr seerr shelfmark sonarr; do
+	[[ -f $dir/$name.container ]] || continue
+	units+=("$name.service")
+	rm -f "$dir/$name.container"
+done
+if [[ -f $dir/media.pod ]]; then
+	units+=(media-pod.service)
+	rm -f "$dir/media.pod"
+fi
+rm -f "$dir/secrets/gluetun.env" "$dir/CLAUDE.md"
+rmdir --ignore-fail-on-non-empty "$dir/secrets" 2>/dev/null || true
+rmdir --ignore-fail-on-non-empty "$dir" "$HOME/.config/containers" 2>/dev/null || true
+
+((${#units[@]})) || exit 0
+systemctl --user stop "${units[@]}" || true
+systemctl --user daemon-reload
+systemctl --user reset-failed "${units[@]}" 2>/dev/null || true
+{{ end -}}

@@ -1,0 +1,23 @@
+{{- if and (eq (.profile | lower) "omarchy") (has .chezmoi.hostname (list "omarchy" "fcoffice")) (not (dig "debug" false .)) -}}
+#!/bin/sh
+# Load v4l2loopback at boot as /dev/video10 for autoframe.service.
+#
+# Usage: not run by hand. chezmoi runs it during `apply` whenever it changes.
+#        The module comes from linux-omarchy-v4l2loopback (packages/omarchy/<host>/pacman.txt).
+#
+# Never prompts for a password: if a file is missing and passwordless sudo is
+# unavailable, it says so and exits 0 so apply continues.
+set -eu
+
+ensure() {
+	printf '%s\n' "$2" | cmp -s - "$1" && return 0
+	if sudo -n true 2>/dev/null; then
+		printf '%s\n' "$2" | sudo -n tee "$1" >/dev/null
+	else
+		echo "autoframe-v4l2: $1 not in place; as root, write this line to it: $2" >&2
+	fi
+}
+
+ensure /etc/modprobe.d/autoframe.conf 'options v4l2loopback video_nr=10 card_label="Autoframe Camera" exclusive_caps=1'
+ensure /etc/modules-load.d/autoframe.conf 'v4l2loopback'
+{{ end -}}

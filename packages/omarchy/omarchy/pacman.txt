@@ -1,3 +1,4 @@
 easyeffects
+linux-omarchy-v4l2loopback
 openrgb
 steam

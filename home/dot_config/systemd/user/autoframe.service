@@ -2,6 +2,8 @@
 Description=Auto-framing virtual webcam (Autoframe Camera)
 PartOf=graphical-session.target
 After=graphical-session.target
+# Without the v4l2loopback device the daemon exits at once and Restart=always loops forever.
+ConditionPathExists=/dev/video10
 
 [Service]
 Type=simple
