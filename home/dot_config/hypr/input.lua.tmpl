@@ -19,10 +19,11 @@ hl.config({
 {{- else }}
 		accel_profile = "adaptive",
 		sensitivity = 0.4,
- 		natural_scroll = false,
+ 		natural_scroll = {{ eq .chezmoi.hostname "DLCO-5" }},
 {{- end }}
 		touchpad = {
 			scroll_factor = 0.4,
+			natural_scroll = {{ eq .chezmoi.hostname "DLCO-5" }},
 			tap_to_click = false,
 		},
 	},
