@@ -184,12 +184,19 @@ end)
 -- Omarchy defaults GDK_SCALE to 2 until a scale is saved in its display panel,
 -- which blows XWayland GTK apps (Bambu Studio) up 2x on scale-1 monitors.
 -- Follow the lowest monitor scale instead, the same rule the panel uses.
-local lowest_scale = nil
-for _, monitor in ipairs(hl.get_monitors()) do
-	if not monitor.is_mirror and monitor.scale and (not lowest_scale or monitor.scale < lowest_scale) then
-		lowest_scale = monitor.scale
+-- No monitor exists yet when the config loads at login, so a load-time call alone
+-- only works on reload; monitor.added fires before autostart exports the env.
+local function follow_lowest_scale()
+	local lowest_scale = nil
+	for _, monitor in ipairs(hl.get_monitors()) do
+		if not monitor.is_mirror and monitor.scale and (not lowest_scale or monitor.scale < lowest_scale) then
+			lowest_scale = monitor.scale
+		end
+	end
+	if lowest_scale then
+		hl.env("GDK_SCALE", tostring(math.max(1, math.floor(lowest_scale + 0.5))))
 	end
 end
-if lowest_scale then
-	hl.env("GDK_SCALE", tostring(math.max(1, math.floor(lowest_scale + 0.5))))
-end
+
+follow_lowest_scale()
+hl.on("monitor.added", follow_lowest_scale)
