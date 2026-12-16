@@ -15,45 +15,52 @@ profile="$1"
 mode="$2"
 shift 2
 
-# Google Chrome takes over once the Chromium profiles have been copied into its
-# data dir; until then (a host not migrated yet) everything stays on Chromium.
-browser=/usr/bin/chromium
-default_dir="$HOME/.config/chromium"
-chrome_state="$HOME/.config/google-chrome/Local State"
-if [[ -x /usr/bin/google-chrome-stable && -r "$chrome_state" ]] &&
-  jq -e --arg profile "$profile" \
-    'any(.profile.info_cache[]; .name == $profile or .user_name == $profile)' "$chrome_state" >/dev/null; then
-  browser=/usr/bin/google-chrome-stable
-  default_dir="$HOME/.config/google-chrome"
-fi
-
-state="${CHROMIUM_USER_DATA_DIR:-$default_dir}/Local State"
-[[ -r "$state" ]] || {
-  echo "chromium-profile-launch: cannot read $state" >&2
+# A launch from the app menu or a keybinding has no terminal to print to.
+fail() {
+  echo "chromium-profile-launch: $1" >&2
+  [[ "$mode" == resolve ]] || notify-send -u critical "Browser profile" "$1" 2>/dev/null || true
   exit 1
 }
 
-mapfile -t matches < <(
-  jq -r --arg profile "$profile" '
+# Chrome names its profiles per machine, so a role can have another name here.
+names=("$profile")
+case "$profile" in
+  Work) names+=("Fleet Chaser") ;;
+  Personal) names+=("Your Chrome") ;;
+esac
+
+profiles_named() {
+  [[ -r "$2" ]] || return 0
+  jq -r --arg profile "$1" '
     .profile.info_cache
     | to_entries[]
     | select(.value.name == $profile or .value.user_name == $profile)
     | .key
-  ' "$state"
-)
+  ' "$2"
+}
+
+# Google Chrome takes over once the Chromium profiles have been copied into its
+# data dir; until then (a host not migrated yet) everything stays on Chromium.
+# Every name is tried in both browsers before the next one, so a stock Chrome
+# profile never wins over a Chromium profile with the exact name.
+matches=()
+for name in "${names[@]}"; do
+  for browser in /usr/bin/google-chrome-stable /usr/bin/chromium; do
+    [[ -x "$browser" ]] || continue
+    real_dir="$HOME/.config/chromium"
+    if [[ "$browser" == */google-chrome-stable ]]; then
+      real_dir="$HOME/.config/google-chrome"
+      [[ -n "$(profiles_named "$name" "$real_dir/Local State")" ]] || continue
+    fi
+    mapfile -t matches < <(profiles_named "$name" "${CHROMIUM_USER_DATA_DIR:-$real_dir}/Local State")
+    ((${#matches[@]})) && break 2
+  done
+done
 
 case ${#matches[@]} in
-  0)
-    echo "chromium-profile-launch: no browser profile named '$profile'" >&2
-    exit 1
-    ;;
-  1)
-    profile_dir="${matches[0]}"
-    ;;
-  *)
-    echo "chromium-profile-launch: profile '$profile' is ambiguous (${matches[*]})" >&2
-    exit 1
-    ;;
+  0) fail "no browser profile named '$profile'" ;;
+  1) profile_dir="${matches[0]}" ;;
+  *) fail "profile '$profile' is ambiguous (${matches[*]})" ;;
 esac
 
 # A throwaway data dir has to be passed to the browser too, not just read for the
