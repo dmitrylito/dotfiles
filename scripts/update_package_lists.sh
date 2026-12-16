@@ -26,7 +26,7 @@ HOST_DIR="$PKG/$HOST"
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/omarchy-packages.XXXXXXXX")"
 trap 'rm -rf -- "$TMP"' EXIT
 
-names() { cat -- "$@" 2>/dev/null | sed 's/#.*//; s/[[:space:]]//g; /^$/d' | sort -u; }
+names() { { cat -- "$@" 2>/dev/null || true; } | sed 's/#.*//; s/[[:space:]]//g; /^$/d' | sort -u; }
 
 names "$PKG/common/pacman.txt" "$PKG/common/aur.txt" \
     <(awk '/^    common_linux_packages:/{f=1; next} f && /^      - /{print $2; next} f{exit}' "$SRC/playbook.yml") \
@@ -77,8 +77,10 @@ rest() { comm -23 "$1" <(sort "$2"); }
 
 pick "Installed here, not declared: install on ALL machines" "$TMP/new" | sort > "$TMP/add_all" || exit 0
 rest "$TMP/new" "$TMP/add_all" > "$TMP/new2"
-pick "Keep on THIS machine ($HOST) only; the rest are ignored" "$TMP/new2" | sort > "$TMP/add_host" || exit 0
-rest "$TMP/new2" "$TMP/add_host" > "$TMP/ignore"
+pick "UNINSTALL from this machine ($HOST)" "$TMP/new2" | sort > "$TMP/uninstall" || exit 0
+rest "$TMP/new2" "$TMP/uninstall" > "$TMP/new3"
+pick "Keep on THIS machine ($HOST) only; the rest stay installed but ignored" "$TMP/new3" | sort > "$TMP/add_host" || exit 0
+rest "$TMP/new3" "$TMP/add_host" > "$TMP/ignore"
 
 pick "Removed here: remove from ALL machines" "$TMP/dropped" | sort > "$TMP/rm_all" || exit 0
 rest "$TMP/dropped" "$TMP/rm_all" > "$TMP/dropped2"
@@ -111,6 +113,8 @@ split_add() { # dir, names file: foreign packages go to aur.txt, the rest to pac
 split_add "$PKG/common" "$TMP/add_all"
 split_add "$HOST_DIR" "$TMP/add_host"
 add "$HOST_DIR/ignored.txt" $(cat "$TMP/ignore")
+# The apply that czu runs next uninstalls these.
+add "$HOST_DIR/removed.txt" $(cat "$TMP/uninstall")
 
 mapfile -t rm_all < "$TMP/rm_all"
 if (( ${#rm_all[@]} )); then

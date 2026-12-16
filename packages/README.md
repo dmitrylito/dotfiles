@@ -55,7 +55,7 @@ same machine on `.chezmoi.arch` being `arm64` within the `omarchy` profile.
 - Omarchy lists are edited by hand or through `scripts/update_package_lists.sh`,
   which `czu` runs between pulling and applying when there is a TTY. It offers
   explicit packages nothing depends on that are undeclared (install on all hosts,
-  this host, or ignore) and declared packages removed on this host (remove on all
+  uninstall here, keep here, or ignore) and declared packages removed on this host (remove on all
   hosts, this host, or reinstall), then commits and pushes the list changes.
   After applying, `czu` runs it with `--prune`, which removes orphaned
   dependencies (`pacman -Qdtq`, minus declared and ignored packages) with

@@ -1,3 +1,6 @@
+chromium
+herdr-app
+jdk17-openjdk
+lazydocker
 onnxruntime-opt-rocm
-v4l2loopback-dkms
 vulkan-tools
