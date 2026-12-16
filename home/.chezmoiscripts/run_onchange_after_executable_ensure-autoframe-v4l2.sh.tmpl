@@ -1,4 +1,4 @@
-{{- if and (eq (.profile | lower) "omarchy") (has .chezmoi.hostname (list "omarchy" "fcoffice")) (not (dig "debug" false .)) -}}
+{{- if and (eq (.profile | lower) "omarchy") (has .chezmoi.hostname (list "DLCO-Home" "fcoffice")) (not (dig "debug" false .)) -}}
 #!/bin/sh
 # Load v4l2loopback at boot as /dev/video10 for autoframe.service.
 #
