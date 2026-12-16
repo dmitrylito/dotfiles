@@ -2,7 +2,7 @@
 #!/bin/sh
 # Bring the Moshi hook daemon up on this machine, from nothing if need be:
 # install the vendor systemd user service if it is missing, register the
-# chezmoi-managed drop-in and pane-rebind timer, and start everything.
+# chezmoi-managed drop-in and transcript-repair timer, and start everything.
 #
 # Usage: not run by hand. chezmoi runs it during `apply` whenever its rendered
 #        content changes (see the hashes below).
@@ -24,20 +24,13 @@
 # Re-runs when a unit changes:
 #   {{ include "dot_config/systemd/user/moshi-hook.service.d/10-restart-always.conf" | sha256sum }}
 #   {{ include "dot_config/systemd/user/moshi-hook.service.d/20-herdr-path.conf" | sha256sum }}
-#   {{ include "dot_config/systemd/user/moshi-pane-rebind.service.tmpl" | sha256sum }}
-#   {{ include "dot_config/systemd/user/moshi-pane-rebind.timer" | sha256sum }}
-#   {{ include "dot_config/systemd/user/moshi-reguard.path.tmpl" | sha256sum }}
-#   {{ include "dot_config/systemd/user/moshi-reguard.service.tmpl" | sha256sum }}
-#   {{ include "dot_codex/modify_hooks.json.tmpl" | sha256sum }}
+#   {{ include "dot_config/systemd/user/moshi-transcript-repair.service" | sha256sum }}
+#   {{ include "dot_config/systemd/user/moshi-transcript-repair.timer" | sha256sum }}
 #   Moshi pairing token ciphertext: {{ include (joinPath .chezmoi.workingTree "secrets/moshi-pairing-token.age") | sha256sum }}
 set -eu
 
 MOSHI_HOOK="{{ .chezmoi.homeDir }}/.local/bin/moshi-hook"
 PAIR_TOKEN_FILE="{{ joinPath .chezmoi.workingTree "secrets/moshi-pairing-token.age" }}"
-GUARD="{{ .chezmoi.homeDir }}/.local/bin/moshi-hook-claude-guard"
-SETTINGS="{{ .chezmoi.homeDir }}/.claude/settings.json"
-CODEX_HOOKS="{{ .chezmoi.homeDir }}/.codex/hooks.json"
-CODEX_GUARD="{{ .chezmoi.homeDir }}/.local/bin/moshi-hook-codex-guard"
 UNIT="{{ .chezmoi.homeDir }}/.config/systemd/user/moshi-hook.service"
 
 command -v systemctl >/dev/null 2>&1 || exit 0
@@ -79,10 +72,8 @@ if ! "$MOSHI_HOOK" status --json 2>/dev/null |
 	fi
 fi
 
-# Refresh every supported agent from the current vendor schema. The guarded
-# Claude/Codex commands are restored below; other agents retain vendor wiring.
+# Refresh every supported agent from the current vendor schema.
 "$MOSHI_HOOK" install
-installed_now=1
 
 if [ ! -f "$UNIT" ]; then
 	echo "ensure-moshi-units: no vendor unit yet, running 'moshi-hook service install'"
@@ -94,8 +85,7 @@ if [ ! -f "$UNIT" ]; then
 fi
 
 systemctl --user daemon-reload
-systemctl --user enable --now moshi-pane-rebind.timer
-systemctl --user enable --now moshi-reguard.path
+systemctl --user enable --now moshi-transcript-repair.timer
 
 # A drop-in only reaches the daemon on restart, and the base unit exists only
 # once `moshi-hook service install` has succeeded.
@@ -113,85 +103,5 @@ fi
 if command -v loginctl >/dev/null 2>&1 &&
 	[ "$(loginctl show-user "$(id -un)" -p Linger --value 2>/dev/null)" = "no" ]; then
 	echo "ensure-moshi-units: user services stop at logout — run 'loginctl enable-linger $(id -un)' for boot startup"
-fi
-
-# The Moshi installer writes Claude's hooks pointing at raw moshi-hook, which
-# makes tty-less sessions retain an inherited Herdr pane. dot_claude/modify_settings.json
-# is the real fix, but it may already have run earlier in this same apply, so
-# repair the wiring here too when we just invoked the installer.
-if [ -n "$installed_now" ] && [ -f "$SETTINGS" ] && [ -x "$GUARD" ] &&
-	command -v python3 >/dev/null 2>&1; then
-	python3 - "$SETTINGS" "$GUARD" <<'PY' || echo "ensure-moshi-units: hook-wiring repair skipped"
-import json, os, sys
-path, guard = sys.argv[1], sys.argv[2]
-want = "'" + guard + "' claude-hook"
-names = ("moshi-hook", "moshi-hook-claude-guard", "moshi")
-try:
-    with open(path) as fh:
-        settings = json.load(fh)
-except Exception:
-    sys.exit(0)
-changed = 0
-for groups in (settings.get("hooks") or {}).values():
-    for group in groups if isinstance(groups, list) else []:
-        for entry in (group or {}).get("hooks") or []:
-            command = entry.get("command") if isinstance(entry, dict) else None
-            if not isinstance(command, str) or command == want:
-                continue
-            if command.split(" ", 1)[0].strip("'\"").rsplit("/", 1)[-1] in names:
-                entry["command"] = want
-                changed += 1
-if changed:
-    tmp = path + ".moshi.tmp"
-    with open(tmp, "w") as fh:
-        json.dump(settings, fh, indent=2, sort_keys=True)
-        fh.write("\n")
-    os.replace(tmp, path)
-    print(f"ensure-moshi-units: repointed {changed} Claude hook(s) at the guard wrapper")
-PY
-fi
-
-# Normalize the Codex hooks immediately after a fresh vendor install. The
-# modify_ source does the same during normal applies.
-if [ -n "$installed_now" ] && [ -f "$CODEX_HOOKS" ] && [ -x "$CODEX_GUARD" ] &&
-	command -v python3 >/dev/null 2>&1; then
-	python3 - "$CODEX_HOOKS" "$CODEX_GUARD" <<'PY' || echo "ensure-moshi-units: Codex hook repair skipped"
-import json, os, sys
-path, moshi_hook = sys.argv[1], sys.argv[2]
-command = moshi_hook
-names = ("moshi-hook-codex-guard", "moshi-codex-hook", "moshi-hook", "moshi")
-events = ("PermissionRequest", "SessionStart", "Stop", "UserPromptSubmit")
-try:
-    with open(path) as fh:
-        current = json.load(fh)
-except Exception:
-    sys.exit(0)
-hooks = current.setdefault("hooks", {})
-for event in events:
-    kept = []
-    for group in hooks.get(event, []):
-        entries = group.get("hooks") if isinstance(group, dict) else None
-        if not isinstance(entries, list):
-            kept.append(group)
-            continue
-        remaining = []
-        for entry in entries:
-            cmd = entry.get("command") if isinstance(entry, dict) else None
-            token = cmd.split(" ", 1)[0].strip("'\"") if isinstance(cmd, str) else ""
-            if token.rsplit("/", 1)[-1] not in names:
-                remaining.append(entry)
-        if remaining:
-            group = dict(group)
-            group["hooks"] = remaining
-            kept.append(group)
-    kept.append({"hooks": [{"command": command, "type": "command"}]})
-    hooks[event] = kept
-tmp = path + ".moshi.tmp"
-with open(tmp, "w") as fh:
-    json.dump(current, fh, indent=2, sort_keys=True)
-    fh.write("\n")
-os.replace(tmp, path)
-print("ensure-moshi-units: normalized Codex hooks")
-PY
 fi
 {{ end -}}

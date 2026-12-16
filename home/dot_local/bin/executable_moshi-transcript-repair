@@ -1,0 +1,41 @@
+#!/usr/bin/env python3
+# moshi-transcript-repair — repoint Moshi session records whose transcript moved.
+#
+# Usage: moshi-transcript-repair [--dry-run]
+#        Run every 20s by moshi-transcript-repair.timer. Safe to run any time; it only
+#        edits transcriptPath in ~/.local/state/moshi/claude-sessions/*.json.
+#
+# Why: Claude Code files a transcript under a directory derived from the session's cwd, so
+# entering a worktree moves it and removing that worktree moves it back. moshi-hook keeps the
+# old path until the next hook event, and the app serves an empty chat meanwhile.
+
+import glob
+import json
+import os
+import sys
+
+RECORDS = os.path.expanduser("~/.local/state/moshi/claude-sessions")
+PROJECTS = os.path.expanduser("~/.claude/projects")
+DRY_RUN = "--dry-run" in sys.argv[1:]
+
+for path in glob.glob(os.path.join(RECORDS, "*.json")):
+    try:
+        with open(path) as fh:
+            record = json.load(fh)
+    except (OSError, ValueError):
+        continue
+    if os.path.exists(record.get("transcriptPath") or ""):
+        continue
+    sid = os.path.basename(path)[:-5]
+    hits = glob.glob(os.path.join(PROJECTS, "*", sid + ".jsonl"))
+    if not hits:
+        continue
+    # A session that moved twice leaves a stub behind in the directory it came from.
+    record["transcriptPath"] = max(hits, key=os.path.getmtime)
+    if DRY_RUN:
+        print(f"would repair {sid} -> {record['transcriptPath']}")
+        continue
+    tmp = path + ".repair.tmp"
+    with open(tmp, "w") as fh:
+        json.dump(record, fh, indent=2)
+    os.replace(tmp, path)

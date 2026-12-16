@@ -142,14 +142,6 @@
       # --check; otherwise `st` is undefined and a dry run cannot work at all.
       check_mode: false
 
-    # Omarchy remains deliberately host-specific and does not publish package
-    # transactions. Server hosts install the guarded replacement below.
-    - name: Remove obsolete package-list auto-sync pacman hook (Omarchy)
-      ansible.builtin.file:
-        path: /etc/pacman.d/hooks/zz-chezmoi-package-sync.hook
-        state: absent
-      when: p == 'omarchy'
-
     # Resolve the package lists and diff them against the probe's installed set
     # ONCE. Every package action below is gated on these, so a synced machine
     # never invokes the pacman module at all — each invocation otherwise spends
@@ -307,19 +299,6 @@
             update_cache: true
           when: archzfs_repo is changed or not st.archzfs_key
 
-        # One-time migration off the old AUR build. The AUR zfs-dkms pins an
-        # exact zfs-utils version; if archzfs ships an older zfs-utils, pacman
-        # refuses to install the archzfs stack until zfs-dkms is gone. Gated on
-        # the probe's installed set, so this is a no-op on every subsequent run
-        # (and never touches the archzfs zfs-utils).
-        - name: Remove the old AUR ZFS stack so archzfs can take over (server)
-          community.general.pacman:
-            name:
-              - zfs-dkms
-              - zfs-utils
-            state: absent
-          when: "'zfs-dkms' in installed_packages"
-
         - name: Install ZFS from archzfs (prebuilt, matched to linux-lts)
           community.general.pacman:
             name:
@@ -327,18 +306,6 @@
               - zfs-utils
             state: present
           when: "'zfs-linux-lts' not in installed_packages or 'zfs-utils' not in installed_packages"
-
-    # nvidia-open-lts (prebuilt for the LTS kernel) provides NVIDIA-MODULE and
-    # conflicts with the DKMS package it replaces. pacman --noconfirm can't
-    # answer the "Remove nvidia-open-dkms?" prompt, so remove it ourselves
-    # first. Gated on the probe's installed set: a one-time migration.
-    - name: Remove nvidia-open-dkms so nvidia-open-lts can take over (server)
-      community.general.pacman:
-        name: nvidia-open-dkms
-        state: absent
-      when:
-        - p == 'server'
-        - "'nvidia-open-dkms' in installed_packages"
 
     # =========================================================================
     # SECTION 4: DYNAMIC PACKAGES (Omarchy & server profiles)

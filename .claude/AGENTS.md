@@ -14,7 +14,7 @@ This is the **chezmoi source directory** (`~/.local/share/chezmoi`) — the Git-
 
 - `home/` — every deployed target, plus chezmoi's special files (`.chezmoi.toml.tmpl`, `.chezmoiignore`, `.chezmoitemplates/`, `.secrets.yaml.age`). Run scripts live in `home/.chezmoiscripts/`.
 - `scripts/` — operational tooling the run scripts, playbook and aliases call (package reconciliation, server bootstrap, Homepage sync).
-- `tests/` — validation (`test-templates.sh`, bootstrap and fc-daily-report tests, fixtures).
+- `tests/` — validation (`test-templates.sh`, bootstrap test, fixtures).
 - `secrets/` — whole-file age seeds read by path (Codex baseline, Moshi pairing token). `.secrets.yaml.age` stays in `home/` because templates `include` it.
 - `packages/`, `playbook.yml`, `ansible.cfg` — package declarations and Ansible; `system/` — files installed outside `$HOME` (`/etc` drop-ins, udev rules); `docs/`.
 
@@ -26,7 +26,7 @@ Inside templates `.chezmoi.sourceDir` is `home/`. Reach repo tooling with `joinP
 - **`autoCommit` and `autoPush` are enabled** (`home/.chezmoi.toml.tmpl`) for source changes made through chezmoi commands. Plain editor writes (Edit/Write, `apply_patch`, `sed`) are not covered: validate them, then commit and push to `master` yourself without asking, staging only the paths you changed (`git commit -- <path>`, never `git add -A`). A dirty source file otherwise gets swept into the next unrelated auto-commit. Claude sessions rooted here get a PostToolUse auto-commit hook (`.claude/settings.json`); Codex and shell edits do not. Package reconciliation does not publish; the separate server package-capture workflow does.
 - **Every machine applies pushes within ~30s.** `chezmoi-sync-listener` (systemd user unit on Linux, LaunchAgent on macOS, started by `home/.chezmoiscripts/run_onchange_after_executable_ensure-sync-listener.sh.tmpl`) polls `origin/master` and runs `chezmoi-autoupdate --sync` (`apply --exclude scripts`); on servers it also starts the root package converge. A push is a deploy: never push a half-finished multi-file change.
 - **Source naming conventions** (chezmoi): `dot_` → leading `.`; `.tmpl` → rendered as a Go template; `executable_` → `+x`; `run_onchange_` → a script chezmoi executes (not deployed as a file) whenever its rendered content changes; `modify_` → a script chezmoi runs with the current target on stdin, whose stdout becomes the target.
-- **`~/.claude/settings.json` is a `modify_` script, not a tracked file** (`home/dot_claude/modify_settings.json.tmpl`). Claude Code rewrites that file at runtime (`/model`, `/config`, `/plugin`) and `moshi-hook service install` rewrites its whole hooks block, so tracking it as a file meant permanent drift, an overwrite prompt on every apply, and lost settings. The script merges instead: baseline keys are defaults (`model` is seed-only on purpose), the moshi guard hook wiring is enforced. Do not convert it back to a plain file. `--exclude scripts` does **not** skip `modify_` entries, so `chezmoi-autoupdate` still repairs the wiring.
+- **`~/.claude/settings.json` is a `modify_` script, not a tracked file** (`home/dot_claude/modify_settings.json.tmpl`). Claude Code rewrites that file at runtime (`/model`, `/config`, `/plugin`) and `moshi-hook service install` rewrites its whole hooks block, so tracking it as a file meant permanent drift, an overwrite prompt on every apply, and lost settings. The script merges instead: baseline keys are defaults (`model` is seed-only on purpose), the moshi hook wiring is enforced. Do not convert it back to a plain file. `--exclude scripts` does **not** skip `modify_` entries, so `chezmoi-autoupdate` still repairs the wiring.
 - **Secrets live in one file: `home/.secrets.yaml.age`** (age-encrypted YAML, dot-prefixed so it never deploys). Rendered groups use `home/.chezmoitemplates/secrets-env`: `shared` → `~/.config/secrets/shared.env` (sourced by every zsh, so keep it to keys every shell needs), `omada-mcp` → `~/.config/secrets/omada-mcp.env`, `caddy` → `~/.config/secrets/caddy.env` (servers only), `gluetun` → the Podman env file. Edit with `secrets-edit` (decrypts to tmpfs, validates, commits, pushes and applies). A new rendered group needs a `private_<name>.env.tmpl` calling the template and a matching group in `tests/test-templates.py`. Whole encrypted config files (homepage `services.yaml`, the Codex baseline, the Moshi token) stay separate `.age` files.
 - The `cer-production` group is a recovery backup, not a rendered env target. Decode its base64 values only in tmpfs and encrypt them into host-scoped systemd credentials on the production node; never apply them as plaintext managed files.
 - The `gpg` group is also backup-only. It stores the signing/encryption key and revocation certificate as base64 inside the age-encrypted YAML; the passphrase is held separately by the user. Restore into a private tmpfs workspace, then import the key with GnuPG; never render the private key as a managed target.
@@ -66,23 +66,15 @@ do not copy Omarchy's entrypoint back into the repository.
 
 ## Package management architecture
 
-Package reconciliation is automatic when its active inputs change and remains
-available as an explicit command:
+`packages/README.md` owns list ownership, removal and publication rules. What matters when
+editing the machinery:
 
-- **`home/.chezmoiscripts/run_onchange_executable_reconcile-packages.sh.tmpl`** hashes the playbook, reconciliation script, profile/role, and only the active machine's actionable lists. It bootstraps Ansible when needed, then runs after `chezmoi init` or `apply`; unchanged applies are no-ops.
-- **`scripts/reconcile-packages.sh`** is the shared entry point used by the hook and manual audits. It reads the current profile/role and runs the Ansible playbook; Linux uses sudo, macOS does not. Always use `--check` before a manual real run when lists changed substantially.
-- **`playbook.yml`** installs declared packages. Omarchy removes only names in `packages/omarchy/removed.txt` or the host's `removed.txt`, and never reinstalls a declared package whose last `pacman.log` event is a removal; server profiles additionally prune undeclared explicit packages and demote undeclared packages that must remain as dependencies. The AUR block's temporary sudoers rule is restricted to `/usr/bin/pacman *` and removed in `always`.
-- **`packages/omarchy/`** is hand-edited: `common/{pacman,aur}.txt` for every Omarchy host, `<hostname>/{pacman,aur}.txt` for that host, `removed.txt` globally or per host, and `<hostname>/ignored.txt` for installed packages left untracked. Nothing prunes by absence.
-- **`packages/server/`** and **`packages/mac/`** hold the corresponding desired sets.
-- **`scripts/update_package_lists.sh`** is the interactive Omarchy drift review (gum); `czu` runs it between pull and apply, and it commits and pushes the list changes it records. **`scripts/update_server_package_lists.sh`** is also called by the guarded server Pacman publisher.
-
-Server hosts install a debounced Pacman post-transaction publisher, a retry
-timer, and a root-owned convergence timer. Publication only runs when the
-Pacman hook creates a pending marker; reconciliation holds a suppression marker,
-so its own transactions cannot rewrite policy. Omarchy retains no publisher.
-If paths under `packages/` change, update the playbook, run-on-change hashes, and
-generator scripts together. `packages/README.md` is the canonical ownership
-summary.
+- `home/.chezmoiscripts/run_onchange_executable_reconcile-packages.sh.tmpl` hashes the playbook,
+  scripts and active machine's lists, then runs `scripts/reconcile-packages.sh` →
+  `playbook.yml`. Unchanged applies are no-ops. Use `--check` before a manual real run when
+  lists changed substantially.
+- If paths under `packages/` change, update the playbook, the hashes above,
+  `scripts/converge-server-packages.sh` and the generator scripts together.
 
 ## Shared global agent instructions
 

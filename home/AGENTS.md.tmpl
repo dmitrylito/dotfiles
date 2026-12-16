@@ -58,8 +58,8 @@ you hand him a file (PDF, report, export), also `scp` it to `~/Downloads/` on hi
 verify it landed. Every shell has `$SSH_CLIENT_HOST` (Tailscale name of the latest SSH
 client, set in `.zshenv` from `~/.local/state/ssh-client.env`), so
 `scp <file> "$SSH_CLIENT_HOST:Downloads/"` works. If it is unset or an IP, or looks stale, check
-tailscaled's log — his herdr client runs `herdr api snapshot` every few seconds:
-`journalctl -u tailscaled --since -10min | grep -oP 'remote-ip=\K[0-9.]+' | sort | uniq -c`,
+the SSH sessions his Herdr app holds open:
+`pgrep -af 'be-child ssh .*herdr-core' | grep -oP 'remote-ip=\K[0-9.]+' | sort | uniq -c`,
 then map the IP with `tailscale status`. If no client shows up, say so instead of guessing.
 {{- else if eq (.profile | lower) "omarchy" }}
 ## Omarchy desktop

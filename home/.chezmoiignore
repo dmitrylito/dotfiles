@@ -88,17 +88,14 @@
 
 {{ if $debug }}
 # Debug USB: shell, Hyprland/Omarchy, herdr, nvim, git, Claude and Codex only.
-# Drops daemons and apps the debug profile does not install. The moshi guard
-# wrappers stay: Claude/Codex hooks call them and they exit 0 without moshi.
+# Drops daemons and apps the debug profile does not install.
 .config/systemd/user/autoframe.service
 .config/systemd/user/dotoold.service
 .config/systemd/user/meeting-alert-sync.service
 .config/systemd/user/meeting-alert-sync.timer
 .config/systemd/user/moshi-hook.service.d/
-.config/systemd/user/moshi-pane-rebind.service
-.config/systemd/user/moshi-pane-rebind.timer
-.config/systemd/user/moshi-reguard.path
-.config/systemd/user/moshi-reguard.service
+.config/systemd/user/moshi-transcript-repair.service
+.config/systemd/user/moshi-transcript-repair.timer
 .config/systemd/user/noisetorch.service
 .config/systemd/user/pipewire-pulse.service.d/
 .config/systemd/user/rclone-gdrive.service
@@ -121,11 +118,10 @@
 .config/chromium/
 .config/google-chrome/NativeMessagingHosts/dev.dmitrylito.window_time.json
 .local/bin/autoframe
-.local/bin/import-db
 .local/bin/input-remapper-control
 .local/bin/input-remapper-gtk
 .local/bin/meeting-alert
-.local/bin/moshi-pane-rebind
+.local/bin/moshi-transcript-repair
 .local/bin/nautilus
 .local/bin/window-time
 .local/bin/window-time-tab-host
@@ -150,24 +146,14 @@
 {{ end }}
 
 {{ if and (not $work) (ne .chezmoi.hostname "DLCO-1") }}
-# FC API login for fc-daily-report: work machines, plus DLCO-1, where the daily-report
-# skill and the ops center (which holds the same login) run.
+# FC API login for fc-daily-report (fc-tools repo): work machines, plus DLCO-1, where the
+# daily-report skill and the ops center (which holds the same login) run.
 .config/secrets/fc-api.env
-.agents/skills/bill-service-visits/
-.claude/skills/bill-service-visits
-.codex/skills/bill-service-visits
 {{ end }}
 
 {{ if not $work }}
-# Fleet Chaser project tooling belongs to the work role, regardless of platform.
-Projects/fleetchaser/
-.config/fleetchaser-mypy.ini
-.local/bin/fc-dmypy
-.local/bin/fc-mypy
-.local/libexec/fc-mypy-env
+# Fleet Chaser desktop layout belongs to the work role; its CLI tools live in fc-tools.
 .local/bin/work-mode
-.claude/skills/restack-migrations/
-.claude/skills/state-mileage-import/
 
 # Work-only Omarchy launchers. Personal Chrome launchers remain.
 .local/share/applications/DL-Chrome-FCChat.desktop
@@ -209,7 +195,6 @@ Projects/fleetchaser/
 
 {{ if ne $profile "mac"}}
 .config/karabiner/
-.local/bin/ghostty-run
 Library/
 .config/omniwm/
 {{ end }}
@@ -256,26 +241,12 @@ docker-appdata/caddy/
 {{ end }}
 
 {{ if ne .chezmoi.hostname "DLCO-1" }}
-.local/bin/dialpad-read
 {{ range list "plex" "sonarr" "radarr" "qbittorrent" "gluetun" "minecraft" }}
 .config/containers/systemd/{{ . }}.container
 {{ end }}
 .config/containers/systemd/secrets/
 .config/systemd/user/media-podman-proxy.socket
 .config/systemd/user/media-podman-proxy.service
-# Refreshes FC Installs hardware-swap tasks from the local fleetchaser DB (cron 08:00).
-.local/bin/fc-swap-tasks
-# Daily BICS carrier check of installed camera SIMs after import-db (cron 06:30).
-.local/bin/camera-sim-check
-# Nightly list of trackers silent 24h+ after import-db (cron 06:45).
-.local/bin/tracker-checkin-check
-# Local-only backend command (BICS plan move), hidden by ~/Projects/backend/.git/info/exclude.
-Projects/backend/
-# Keeps the investigate MCP branch rebased on master (systemd timer, Claude triage).
-.local/bin/investigate-rebase
-.config/systemd/user/investigate-rebase.service
-.config/systemd/user/investigate-rebase.timer
-.config/systemd/user/timers.target.wants/investigate-rebase.timer
 {{ end }}
 {{ if ne .chezmoi.hostname "DLCO-3" }}
 {{ range list "seerr" "prowlarr" "flaresolverr" "homepage" "audiobookshelf" "calibre-web" "shelfmark" "matter-server" "minecraft-vanilla" }}

@@ -38,8 +38,7 @@
 #     from the list HERE; a /plugin toggle is reverted on the next apply.
 #   - hooks are ENFORCED: every moshi hook command is forced to raw moshi-hook and any
 #     missing event/matcher is re-added. moshi-hook 0.4.0 `status` only accepts the exact
-#     `'<home>/.local/bin/moshi-hook' claude-hook` shape; anything else (including the
-#     moshi-hook-claude-guard wrapper) is reported stale and the Moshi app withholds Chat
+#     `'<home>/.local/bin/moshi-hook' claude-hook` shape; anything else is reported stale and the Moshi app withholds Chat
 #     View. Hooks the user added themselves are left alone.
 #
 # A live file that will not parse is replaced by BASELINE — it was already broken.
@@ -459,27 +458,6 @@ def enforce_nvim_follow_hooks(hooks):
     return hooks
 
 
-def is_isolation_group(group):
-    entries = group.get("hooks") if isinstance(group, dict) else None
-    return isinstance(entries, list) and any(
-        isinstance(e, dict) and "isolation-guard.py" in str(e.get("command", ""))
-        for e in entries
-    )
-
-
-# The isolation guard was retired for a rule in agent-rules.md; this strips the hook entries
-# hosts still carry from before. Safe to delete once every host has applied it.
-def remove_isolation_hooks(hooks):
-    for event in ("SessionStart", "PreToolUse"):
-        groups = hooks.get(event)
-        if not isinstance(groups, list):
-            continue
-        groups[:] = [g for g in groups if not is_isolation_group(g)]
-        if not groups:
-            del hooks[event]
-    return hooks
-
-
 # Deleted from the live file on every apply so Claude Code's own default applies. Every
 # established box already wrote these keys, so dropping them from BASELINE alone would not.
 REMOVED_KEYS = ("cleanupPeriodDays",)
@@ -561,18 +539,10 @@ if not isinstance(current, dict):
     current = {}
 
 fill_defaults(current, {k: v for k, v in BASELINE.items() if k != "hooks"})
-auto_mode = current.get("autoMode")
-if isinstance(auto_mode, dict) and isinstance(auto_mode.get("allow"), list):
-    legacy_home_rule = HOME_READ_RULE.replace(f"under {HOME} with", "under /home/dmitrylito with", 1)
-    auto_mode["allow"] = [
-        HOME_READ_RULE if rule == legacy_home_rule else rule
-        for rule in auto_mode["allow"]
-    ]
 current["hooks"] = enforce_moshi_hooks(current.get("hooks"), BASELINE["hooks"])
 enforce_style_hooks(current["hooks"])
 enforce_program_status_hooks(current["hooks"])
 enforce_nvim_follow_hooks(current["hooks"])
-remove_isolation_hooks(current["hooks"])
 enforce_scalars(current, ENFORCED_SCALARS)
 remove_keys(current, REMOVED_KEYS)
 enforce_disabled_plugins(current, DISABLED_PLUGINS)

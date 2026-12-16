@@ -1,0 +1,8 @@
+[Unit]
+Description=Repoint Moshi session records at moved Claude transcripts
+
+[Service]
+# Runs every 20s: keep the manager's Starting/Finished lines (info) out of the journal.
+LogLevelMax=notice
+Type=oneshot
+ExecStart=%h/.local/bin/moshi-transcript-repair

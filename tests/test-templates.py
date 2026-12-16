@@ -103,12 +103,12 @@ def validate_case(profile, work, hostname, staged, scratch, base_env, age):
     tools = tomllib.loads(state[".config/mise/config.toml"]["contents"])["tools"]
     assert ("agy" in tools) == (not debug) and ("codex" in tools) == (profile != "server"), label
     if debug:
-        for target in (".config/systemd/user/moshi-reguard.service", ".config/voxtype/config.toml",
+        for target in (".config/systemd/user/moshi-transcript-repair.service", ".config/voxtype/config.toml",
                        ".config/opencode/opencode.json", ".config/chromium/NativeMessagingHosts/dev.dmitrylito.window_time.json",
                        ".config/google-chrome/NativeMessagingHosts/dev.dmitrylito.window_time.json"):
             assert target not in state, f"{label}: {target}"
-        for target in (".zshrc", ".config/herdr/config.toml",
-                       ".local/bin/moshi-hook-claude-guard", ".config/nvim/init.lua", ".config/git/config"):
+        for target in (".zshrc", ".config/herdr-app/keys.json",
+                       ".config/nvim/init.lua", ".config/git/config"):
             assert target in state, f"{label}: {target}"
     assert (".config/hypr/hyprland.lua" in state) == (profile == "omarchy"), label
     if profile == "omarchy":
@@ -155,8 +155,6 @@ def validate_case(profile, work, hostname, staged, scratch, base_env, age):
     assert ops_mcp["url"] == "https://ops.dlco.us/mcp", label
     assert ops_mcp["enabled"] is True, label
     assert ops_mcp["http_headers"]["Authorization"] == "Bearer validation-only-ops-token", label
-    assert ".local/bin/fc-daily-report" in state, label
-    assert ".local/libexec/fc-daily-report/collect.py" in state, label
     settings = json.loads(state[".claude/settings.json"]["contents"])
     assert any(f"under {home} with" in rule for rule in settings["autoMode"]["allow"]), label
     hook_modifier = run(

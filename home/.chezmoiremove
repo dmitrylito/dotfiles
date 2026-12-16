@@ -24,3 +24,36 @@
 Library/LaunchAgents/com.dmitrylito.lid-guard.plist
 .local/share/applications/Youtube.desktop
 .local/share/applications/icons/Youtube.png
+.config/herdr/config.toml
+.config/zsh/chezmoi-autoupdate.zsh
+.claude/output-styles/Terse.md
+.local/bin/ghostty-run
+.local/bin/herdr-agent
+.local/bin/herdr-agent-tabs
+.local/bin/herdr-remote-picker
+.local/bin/herdr-rotate-split
+.local/bin/moshi-hook-claude-guard
+.local/bin/moshi-hook-codex-guard
+.local/bin/moshi-pane-rebind
+.config/systemd/user/moshi-pane-rebind.service
+.config/systemd/user/moshi-pane-rebind.timer
+.config/systemd/user/timers.target.wants/moshi-pane-rebind.timer
+.config/systemd/user/moshi-reguard.path
+.config/systemd/user/moshi-reguard.service
+.config/systemd/user/paths.target.wants/moshi-reguard.path
+{{ if and (not .work) (ne .chezmoi.hostname "DLCO-1") }}
+# Moved to the private fc-tools repo, which installs them at these same paths on the work
+# machines and DLCO-1.
+.local/bin/fc-daily-report
+.local/bin/fc-dmypy
+.local/bin/fc-mypy
+.local/bin/import-db
+.local/libexec/fc-daily-report
+.config/fleetchaser-mypy.ini
+.agents/skills/bill-service-visits
+.agents/skills/fc-daily-report
+.claude/skills/bill-service-visits
+.claude/skills/fc-daily-report
+.codex/skills/bill-service-visits
+.codex/skills/fc-daily-report
+{{ end }}

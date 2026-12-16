@@ -1,5 +1,5 @@
 [Unit]
-Description=Periodically repair Moshi pane bindings
+Description=Periodically repair Moshi transcript paths
 
 [Timer]
 OnBootSec=30s

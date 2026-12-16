@@ -1,0 +1,30 @@
+{{- if and (eq (.profile | lower) "omarchy") (not (dig "debug" false .)) -}}
+#!/bin/sh
+# Install system/*.rules so the desktop user can reach ZSA keyboards (Oryx, Keymapp) and
+# the Topping DX5 II's USB and HID nodes.
+#
+# Usage: not run by hand. chezmoi runs it during `apply` whenever a rule or the
+#        installer changes (hashes below). To install directly:
+#        sudo ~/.local/share/chezmoi/system/install-udev-rules.sh
+#
+# Never prompts for a password: if a rule is missing and passwordless sudo is
+# unavailable, it prints the command to run and exits 0 so apply continues.
+#
+{{- $system := joinPath .chezmoi.workingTree "system" }}
+{{- range concat (glob (joinPath $system "*.rules")) (list (joinPath $system "install-udev-rules.sh")) }}
+#   {{ base . }} {{ include . | sha256sum }}
+{{- end }}
+set -eu
+
+missing=
+for rule in "{{ $system }}"/*.rules; do
+	cmp -s "$rule" "/etc/udev/rules.d/${rule##*/}" || missing=1
+done
+[ -n "$missing" ] || exit 0
+
+if sudo -n true 2>/dev/null; then
+	sudo -n "{{ $system }}/install-udev-rules.sh"
+else
+	echo "udev-rules: not in place; run: sudo {{ $system }}/install-udev-rules.sh" >&2
+fi
+{{ end -}}

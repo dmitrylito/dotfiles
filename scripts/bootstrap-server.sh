@@ -92,7 +92,7 @@ if [[ ! -f $state_dir/packages-installed ]] && select_step "Preinstall declared 
   printf 'installed\n' > "$state_dir/packages-installed"
 fi
 
-if [[ ! -f $state_dir/tools-installed ]] && select_step "Install mise tools, Neovim, Herdr, and Codex"; then
+if [[ ! -f $state_dir/tools-installed ]] && select_step "Install mise tools, Neovim, and Codex"; then
   mkdir -p "$state_dir/tools"
   cz execute-template < "$source_dir/home/dot_config/mise/config.toml.tmpl" > "$state_dir/tools/mise.toml"
   mise -C "$state_dir/tools" trust "$state_dir/tools/mise.toml"
@@ -101,15 +101,10 @@ if [[ ! -f $state_dir/tools-installed ]] && select_step "Install mise tools, Neo
     printf '{"add_neovim_binary_to_path":false}\n' > "$state_dir/bob.json"
     BOB_CONFIG="$state_dir/bob.json" bob use stable
   fi
-  if [[ ! -x $HOME/.local/bin/herdr ]]; then
-    curl -fsSL --retry 2 --connect-timeout 15 --max-time 120 https://herdr.dev/install.sh -o "$state_dir/herdr-install.sh"
-    sh "$state_dir/herdr-install.sh"
-  fi
   if [[ ! -x $HOME/.local/bin/codex ]]; then
     curl -fsSL --retry 2 --connect-timeout 15 --max-time 120 https://chatgpt.com/codex/install.sh -o "$state_dir/codex-install.sh"
     sh "$state_dir/codex-install.sh"
   fi
-  herdr --version
   codex --version
   printf 'installed\n' > "$state_dir/tools-installed"
 fi

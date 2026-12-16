@@ -31,7 +31,7 @@ Completed package/tool stages are skipped automatically when resuming.
 1. Install Git, Ansible, Python/uv, OpenSSH, Tailscale, rsync, and bootstrap dependencies.
 2. Enable `sshd`, Tailscale SSH (`tailscale up --ssh`), and the persistent systemd
    user manager. Open Tailscale's login URL if authentication is needed.
-3. Preinstall shared server packages and install mise tools, Neovim, Herdr, and
+3. Preinstall shared server packages and install mise tools, Neovim, and
    native Codex. These are separate stages you can skip when already set up.
 4. Pull the age key **from the new server** using rsync. The source prompt defaults
    to `dmitrylito@DLCO-1`; enter another `user@hostname` or `user@TAILSCALE_IP` if needed.
@@ -77,7 +77,7 @@ overwritten. If it cannot decrypt the baseline, setup stops for correction.
 
 Bootstrap dependencies use Pacman's `--needed`, and Ansible computes missing
 native/AUR packages from the installed package inventory. Mise reuses installed
-requested versions without forcing reinstalls. Existing native Herdr/Codex
+requested versions without forcing reinstalls. Existing native Codex
 binaries and Bob's Neovim installation are retained. Completed bootstrap stages
 are skipped on resume.
 
@@ -115,8 +115,7 @@ and [hooks](https://www.chezmoi.io/reference/configuration-file/hooks/) interfac
 [Tailscale Linux setup](https://tailscale.com/docs/install/linux),
 [Tailscale SSH](https://tailscale.com/docs/features/tailscale-ssh),
 [mise install](https://mise.jdx.dev/cli/install.html), and the vendor
-[Herdr](https://herdr.dev/install.sh) and
-[Codex](https://learn.chatgpt.com/docs/codex/cli) installers.
+[Codex](https://learn.chatgpt.com/docs/codex/cli) installer.
 
 ## Safe daily use
 
@@ -140,43 +139,20 @@ does not generate commits. The separate server package publisher does.
 | `server` | headless Arch packages and user services | shell, editor, Herdr/Moshi support |
 | `mac` | OmniWM, Karabiner, macOS apps | shell, editor, Herdr/Moshi clients |
 
-`work = true` adds the Fleet Chaser project environment, mypy/import helpers,
-Claude work skills, work launchers, and the Omarchy work layout. `home/.chezmoiignore`
+`work = true` adds the work launchers and the Omarchy work layout. `home/.chezmoiignore`
 is the single deployment boundary for both profile and role.
 
 ## Package reconciliation
 
-Package reconciliation runs automatically after `chezmoi init` or `apply` when
-the playbook, reconciliation script, active profile, role, or active machine's
-actionable package lists change. A no-op apply does not rerun Ansible. You can
-also invoke it explicitly:
+Packages reconcile automatically on a full `chezmoi apply` when the active machine's lists
+change. [packages/README.md](packages/README.md) owns the rules: which list does what, what
+gets removed, and how the server publisher works.
 
 ```bash
 scripts/update_package_lists.sh   # review Omarchy package drift (czu runs it)
 scripts/reconcile-packages.sh --check
 scripts/reconcile-packages.sh     # install declared and remove removed.txt entries
 ```
-
-When automatic reconciliation is triggered on Linux, chezmoi may ask for sudo.
-The Ansible playbook:
-
-- installs packages listed for the active profile;
-- installs Oh My Zsh and clones Zsh Sage plus the other external plugins;
-- removes only names explicitly placed in an Omarchy host's `removed.txt`;
-- on `server`, removes undeclared explicit packages while retaining required
-  dependencies and canonicalizing their install reason;
-- on `omarchy`, never infers removals from absence or sweeps dependencies;
-- treats Omarchy base/other/driver snapshots as reference data only;
-- temporarily permits the AUR build user to invoke `/usr/bin/pacman`, not an
-  unrestricted root command.
-
-See `packages/README.md` for list ownership and regeneration rules.
-
-Server profiles also install a Pacman post-transaction publisher and two
-15-minute retry/convergence timers. A manual install or removal is regenerated,
-committed, and pushed after the transaction; the other server pulls the
-committed declarations and converges under a root-owned worker. A runtime marker
-prevents reconciliation transactions from being published back as new intent.
 
 ## Major subsystems
 
@@ -186,12 +162,11 @@ prevents reconciliation transactions from being published back as new intent.
   interactive shell, and role-gated aliases.
 - `home/dot_config/mise/config.toml.tmpl`: authoritative runtimes and CLI tools,
   including `agy` on all three profiles; server Codex remains native-owned.
-- `home/dot_config/herdr/`: universal terminal workspace/multiplexer. tmux,
-  Tmuxifier, and sesh are intentionally retired.
-- `home/dot_local/bin/executable_moshi-*`, Moshi hook modifiers, and Linux user units: keep
-  Claude/Codex conversations bound to the correct Herdr pane. macOS receives
-  the guards and config, but Codex Moshi handlers are removed on the Mac profile.
-  Linux bootstraps the vendor binary, agent hooks,
+- `home/dot_config/herdr-app/`: the Herdr desktop app's keys and mods. tmux, Tmuxifier,
+  sesh, and the terminal `herdr` CLI are intentionally retired.
+- `moshi-transcript-repair`, Moshi hook modifiers, and Linux user units: keep the Moshi
+  phone app's Claude/Codex chats working. Codex Moshi handlers are removed on the Mac
+  profile. Linux bootstraps the vendor binary, agent hooks,
   encrypted pairing token, and systemd user service during `chezmoi apply`;
   macOS service setup remains Homebrew-owned.
 - `home/dot_config/nvim/`: LazyVim configuration, Sidekick integration, and the
@@ -204,8 +179,9 @@ prevents reconciliation transactions from being published back as new intent.
   macOS-only desktop behavior.
 - `home/dot_claude/`, `home/dot_codex/`, `home/dot_config/opencode/`: agent settings, hooks,
   rules, and plugins.
-- `Projects/fleetchaser/`, Fleet Chaser helpers/skills, work launchers, and
-  `work-mode`: work-role-only configuration.
+- Work launchers and `work-mode`: work-role-only configuration. The Fleet Chaser CLI tools
+  and skills live in the private `fc-tools` repo: clone it to `~/.local/share/fc-tools` and
+  run its `install.sh` on DLCO-1 and the work machines.
 
 ## Validation before applying
 

@@ -1,0 +1,64 @@
+{{- if and (eq (.profile | lower) "omarchy") (not (dig "debug" false .)) -}}
+#!/bin/sh
+# Hide launcher entries for apps Dmitry never starts from the menu: each name below gets a
+# Hidden=true override in ~/.local/share/applications.
+#
+# Usage: not run by hand. chezmoi runs it during a full `apply` whenever the list changes.
+#        To show an app again, remove it here and delete its override on each host.
+#        An existing file is left alone unless it is Omarchy's own copy of the launcher.
+set -eu
+
+dir="$HOME/.local/share/applications"
+mkdir -p "$dir"
+while read -r name; do
+	entry="$dir/$name.desktop"
+	if [ ! -e "$entry" ] || cmp -s "$entry" "/usr/share/omarchy/applications/$name.desktop"; then
+		printf '[Desktop Entry]\nHidden=true\n' >"$entry"
+	fi
+done <<'APPS'
+assistant
+avahi-discover
+bssh
+btop
+bvnc
+cmake-gui
+cups
+designer
+discordx
+dropbox
+electron34
+electron36
+electron37
+fcitx5-configtool
+fcitx5-wayland-launcher
+footclient
+foot-server
+java-java17-openjdk
+java-java-openjdk
+jconsole-java17-openjdk
+jconsole-java-openjdk
+jshell-java17-openjdk
+jshell-java-openjdk
+kbd-layout-viewer5
+kcm_fcitx5
+kcm_kaccounts
+kvantummanager
+limine-snapper-restore
+linguist
+lstopo
+org.fcitx.fcitx5-config-qt
+org.fcitx.Fcitx5
+org.fcitx.fcitx5-migrator
+org.fcitx.fcitx5-qt5-gui-wrapper
+org.fcitx.fcitx5-qt6-gui-wrapper
+org.kde.kdeconnect.nonplasma
+org.kde.kdeconnect.sms
+qdbusviewer
+qv4l2
+qvidcap
+uuctl
+xgps
+xgpsspeed
+Herdr
+APPS
+{{ end -}}

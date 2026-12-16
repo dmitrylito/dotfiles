@@ -35,7 +35,7 @@ elif name == 'rsync':
         sys.exit(23)
     shutil.copyfile(os.environ['BOOTSTRAP_KEY'], args[-1])
 elif name == 'curl':
-    tool = 'herdr' if any('herdr.dev' in arg for arg in args) else 'codex'
+    tool = 'codex'
     target = pathlib.Path(args[args.index('-o') + 1])
     target.write_text('mkdir -p "$HOME/.local/bin"\nprintf "#!/bin/sh\\necho fixture-version\\n" > "$HOME/.local/bin/' + tool + '"\nchmod +x "$HOME/.local/bin/' + tool + '"\n')
 elif name == 'systemctl' and os.environ.get('FAIL_SERVICE'):
@@ -70,7 +70,7 @@ def run_case(name, overrides=None, preview=False, wrong_key=False, installed_too
         for path in (".chezmoiroot", "home/.chezmoi.toml.tmpl", "scripts/bootstrap-server.sh", "home/.chezmoiscripts/run_after_executable_finish-server-bootstrap.sh.tmpl"):
             shutil.copyfile(SOURCE / path, source / path)
         (source / "home/dot_config/mise/config.toml.tmpl").write_text("[tools]\n")
-        existing_tools = [home / ".local/bin/herdr", home / ".local/bin/codex", home / ".local/share/bob/nvim-bin/nvim"]
+        existing_tools = [home / ".local/bin/codex", home / ".local/share/bob/nvim-bin/nvim"]
         if installed_tools:
             for tool in existing_tools:
                 tool.parent.mkdir(parents=True, exist_ok=True)

@@ -15,7 +15,15 @@
 import json
 import sys
 
-SHADOWED = ("outputStyle", "spinnerTipsEnabled", "terminalProgressBarEnabled")
+SHADOWED = (
+    "attribution",
+    "autoMemoryDirectory",
+    "editorMode",
+    "outputStyle",
+    "remoteControlAtStartup",
+    "spinnerTipsEnabled",
+    "terminalProgressBarEnabled",
+)
 
 raw = sys.stdin.read()
 try:

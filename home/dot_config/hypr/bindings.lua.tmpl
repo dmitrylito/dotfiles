@@ -65,13 +65,6 @@ local terminal = 'xdg-terminal-exec --dir="$(omarchy-cmd-terminal-cwd)"'
 
 o.bind("SUPER + ALT + RETURN", "Terminal", { launch = terminal })
 o.bind("SUPER + semicolon", "Terminal", { launch = terminal })
--- Remote, not local: with a local herdr the client owns prefix mode, so the server-side
--- [[keys.command]] popups (prefix+g lazygit, prefix+u urls) never fire.
-o.bind(
-	"SUPER + B",
-	"Herdr remote (choose SSH target)",
-	{ launch = "xdg-terminal-exec ~/.local/bin/herdr-remote-picker" }
-)
 {{- if eq .chezmoi.arch "arm64" }}
 -- Discord has no ARM build.
 o.bind("SUPER + SHIFT + D", "Discord", 'omarchy-launch-or-focus-webapp "Discord" "https://discord.com/channels/@me"')

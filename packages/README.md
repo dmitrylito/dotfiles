@@ -74,7 +74,8 @@ mutate the dotfiles repository.
 
 - tmux and sesh are retired. Omarchy still ships tmux, so `omarchy/removed.txt`
   overrides it.
-- Herdr is the supported multiplexer; its package/vendor installer owns it.
+- The terminal `herdr` CLI is retired for `herdr-app`. Omarchy still ships it, so
+  `omarchy/removed.txt` overrides it.
 - `claude`, `codex`, GitHub CLI, Hey, Grok, Pi, Node, and similar npm tools
   belong to the managed mise configuration, not duplicate distro packages.
 - `zsh-sage` and the other shell plugins are cloned by `playbook.yml`;

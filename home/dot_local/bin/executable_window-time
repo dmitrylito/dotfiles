@@ -19,8 +19,7 @@
 #
 # Data lives in $XDG_DATA_HOME/window-time/window-time.db: `spans` (focus),
 # `calls` (a CALL_APPS process recording the mic, tracked whatever has focus) and
-# `panes` (the focused herdr pane and its Claude/Codex session id, polled every
-# HERDR_POLL_SECONDS while a herdr terminal has focus; remote hosts over SSH) and
+# `panes` (history only: the focused pane of the retired herdr CLI, until December 2026) and
 # `idle` (no input, with the window that was holding the screen awake, if any,
 # e.g. a video or Meet tab), `locks` (the omarchy lock screen was up) and
 # `displays_off` (every display powered off, DPMS). Locked or displays off is away.
@@ -50,7 +49,6 @@ import socket
 import sqlite3
 import subprocess
 import sys
-import threading
 import time
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -87,15 +85,6 @@ BROWSER_DATA_DIRS = {
 }
 CHROMIUM_EPOCH_OFFSET = 11_644_473_600
 
-HERDR_POLL_SECONDS = 2
-HERDR_SNAPSHOT_TIMEOUT = 5
-# Terminal windows attached to herdr are titled "<host>: <workspace>". The title's
-# host (lowercased) -> SSH target for hosts other than this one.
-HERDR_REMOTES = {"dlco-1": "dlco-1.chimera-pleco.ts.net"}
-HERDR_TERMINAL_CLASSES = {"com.mitchellh.ghostty", "org.omarchy.terminal"}
-# The SUPER+S scratchpad (herdr-agent) runs its own herdr session.
-HERDR_SESSION_BY_CLASS = {"org.omarchy.agent": "scratchpad"}
-HERDR_TITLE_HOST = re.compile(r"^(?P<host>[\w.-]+): ")
 BROWSER_TITLE_SUFFIX = re.compile(r" - (Chromium|Google Chrome)$")
 WEBAPP_CLASS = re.compile(r"^chrome-(?P<host>.+?)__(?P<path>.*)-(?P<profile>Default|Profile_\d+)$")
 
@@ -327,100 +316,6 @@ def connect_hyprland():
             continue
         return sock, window, signature
     return None, None, None
-
-
-def herdr_target(cls, title):
-    """Return (host, ssh target or None, herdr session or None) for a herdr window."""
-    local = socket.gethostname().lower()
-    if cls in HERDR_SESSION_BY_CLASS:
-        return local, None, HERDR_SESSION_BY_CLASS[cls]
-    if cls not in HERDR_TERMINAL_CLASSES or not (match := HERDR_TITLE_HOST.match(title)):
-        return None
-    host = match["host"].lower()
-    if host == local:
-        return local, None, None
-    if host in HERDR_REMOTES:
-        return host, HERDR_REMOTES[host], None
-    return None
-
-
-def herdr_focus(target):
-    host, ssh_target, session = target
-    command = ["herdr"] + (["--session", session] if session else []) + ["api", "snapshot"]
-    if ssh_target:
-        command = [
-            "ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5",
-            "-o", "ControlMaster=auto", "-o", "ControlPersist=300",
-            "-o", f"ControlPath={RUNTIME_DIR}/window-time-ssh-%C",
-            ssh_target, " ".join(command),
-        ]
-    try:
-        # HERDR_* (set inside a herdr pane) would point herdr at that pane's server.
-        env = {key: value for key, value in os.environ.items() if not key.startswith("HERDR_")}
-        result = subprocess.run(command, capture_output=True, text=True, timeout=HERDR_SNAPSHOT_TIMEOUT, env=env)
-        snapshot = json.loads(result.stdout)["result"]["snapshot"]
-    except (subprocess.TimeoutExpired, ValueError, KeyError, OSError):
-        return None
-    pane = next((p for p in snapshot.get("panes", []) if p.get("pane_id") == snapshot.get("focused_pane_id")), None)
-    if pane is None:
-        return None
-    workspace = next(
-        (w.get("label") for w in snapshot.get("workspaces", []) if w.get("workspace_id") == pane.get("workspace_id")),
-        None,
-    )
-    return {
-        "host": host,
-        "session": session or "default",
-        "workspace": workspace,
-        "pane": pane["pane_id"],
-        "agent": pane.get("agent"),
-        "agent_session": (pane.get("agent_session") or {}).get("value"),
-        "cwd": pane.get("foreground_cwd") or pane.get("cwd"),
-        "title": pane.get("terminal_title_stripped") or pane.get("terminal_title"),
-    }
-
-
-class HerdrWatcher(threading.Thread):
-    """Records which herdr pane has focus inside the focused terminal window."""
-
-    KEY = ("host", "session", "pane", "agent", "agent_session")
-
-    def __init__(self):
-        super().__init__(daemon=True)
-        self.target = self.title = None
-        self.wake = threading.Event()
-
-    def follow(self, target, title=None):
-        # A new window title often means another herdr workspace: poll at once.
-        if (target, title) != (self.target, self.title):
-            self.target, self.title = target, title
-            self.wake.set()
-
-    def run(self):
-        db = connect_db()
-        row_id = key = None
-        while True:
-            self.wake.clear()
-            now = time.time()
-            focus = herdr_focus(self.target) if self.target else None
-            new_key = tuple(focus[k] for k in self.KEY) if focus else None
-            if row_id is not None and new_key != key:
-                db.execute("update panes set end = ? where id = ?", (now, row_id))
-                row_id = None
-            if focus and row_id is None:
-                row_id = db.execute(
-                    "insert into panes (start, end, host, session, workspace, pane, agent, agent_session, cwd, title)"
-                    " values (:start, :start, :host, :session, :workspace, :pane, :agent, :agent_session, :cwd, :title)",
-                    focus | {"start": now},
-                ).lastrowid
-            elif focus:
-                db.execute(
-                    "update panes set end = ?, cwd = ?, title = ? where id = ?",
-                    (now, focus["cwd"], focus["title"], row_id),
-                )
-            db.commit()
-            key = new_key
-            self.wake.wait(HERDR_POLL_SECONDS)
 
 
 def clean_title(title):
@@ -674,8 +569,6 @@ def watch(_args):
     control = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
     control.bind(str(CONTROL_SOCKET))
     audio = audio_events()
-    herdr = HerdrWatcher()
-    herdr.start()
     try:
         while True:
             hypr, window, tracker.signature = connect_hyprland()
@@ -729,9 +622,7 @@ def watch(_args):
                     tracker.checkpoint(now)
                     next_checkpoint = now + CHECKPOINT_SECONDS
                     audio = audio or audio_events()
-                herdr.follow(None if tracker.away else herdr_target(tracker.cls, tracker.title), tracker.title)
             hypr.close()
-            herdr.follow(None)
             tracker.close(time.time())
             tracker.cls = tracker.title = ""
             time.sleep(1)

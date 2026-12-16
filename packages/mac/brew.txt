@@ -15,7 +15,6 @@ ghostscript
 git
 git-delta
 gogcli
-herdr
 imagemagick
 jq
 lazydocker
