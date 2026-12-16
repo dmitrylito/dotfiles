@@ -54,11 +54,6 @@
 .config/systemd/user/herdr-tab-titles.service
 .config/systemd/user/rclone-gdrive.service
 .config/systemd/user/graphical-session.target.wants/
-.config/systemd/user/meeting-alert-sync.service
-.config/systemd/user/meeting-alert-sync.timer
-.config/systemd/user/timers.target.wants/meeting-alert-sync.timer
-.config/meeting-alert/
-.local/bin/meeting-alert
 .config/mimeapps.list
 .config/spotify-flags.conf
 .local/bin/chromium-profile-launch
@@ -87,8 +82,6 @@
 # Drops daemons and apps the debug profile does not install.
 .config/systemd/user/autoframe.service
 .config/systemd/user/dotoold.service
-.config/systemd/user/meeting-alert-sync.service
-.config/systemd/user/meeting-alert-sync.timer
 .config/systemd/user/moshi-hook.service.d/
 .config/systemd/user/moshi-transcript-repair.service
 .config/systemd/user/moshi-transcript-repair.timer
@@ -98,8 +91,6 @@
 .config/systemd/user/graphical-session.target.wants/dotoold.service
 .config/systemd/user/graphical-session.target.wants/rclone-gdrive.service
 .config/systemd/user/graphical-session.target.wants/window-time.service
-.config/systemd/user/timers.target.wants/meeting-alert-sync.timer
-.config/meeting-alert/
 .config/voxtype/
 .config/opencode/
 .config/ghostty/
@@ -111,7 +102,6 @@
 .config/chromium/
 .config/google-chrome/NativeMessagingHosts/dev.dmitrylito.window_time.json
 .local/bin/autoframe
-.local/bin/meeting-alert
 .local/bin/moshi-transcript-repair
 .local/bin/nautilus
 .local/bin/window-time
@@ -174,6 +164,16 @@
 {{ if and (eq $profile "omarchy") (eq .chezmoi.hostname "fcoffice") }}
 # fcoffice uses stock lock-screen DPMS only; ignoring the wants link leaves the guard disabled.
 .config/systemd/user/graphical-session.target.wants/omarchy-lock-dpms-guard.service
+{{ end }}
+
+{{ if ne .chezmoi.hostname "fcoffice" }}
+# Full-screen calendar alerts run on fcoffice only.
+.config/meeting-alert/
+.config/omarchy/plugins/dmitrylito.meeting-alert/
+.config/systemd/user/meeting-alert-sync.service
+.config/systemd/user/meeting-alert-sync.timer
+.config/systemd/user/timers.target.wants/meeting-alert-sync.timer
+.local/bin/meeting-alert
 {{ end }}
 
 # These follow the installed package, wherever that is. stat, not lookPath: the

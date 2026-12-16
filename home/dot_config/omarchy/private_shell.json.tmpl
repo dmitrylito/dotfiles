@@ -102,9 +102,6 @@
       "id": "dmitrylito.notifications"
     },
     {
-      "id": "dmitrylito.meeting-alert"
-    },
-    {
       "id": "dmitrylito.reminders"
     },
     {
@@ -213,9 +210,6 @@
       "id": "dmitrylito.notifications"
     },
     {
-      "id": "dmitrylito.meeting-alert"
-    },
-    {
       "id": "dmitrylito.reminders"
     },
     {
@@ -322,9 +316,11 @@
     {
       "id": "dmitrylito.notifications"
     },
+{{- if eq .chezmoi.hostname "fcoffice" }}
     {
       "id": "dmitrylito.meeting-alert"
     },
+{{- end }}
     {
       "id": "dmitrylito.reminders"
     },
