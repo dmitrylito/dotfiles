@@ -1,6 +1,7 @@
 crush-bin
-dell-xps-touchpad-haptics
 dell-xps13-sidecar-amps
+dell-xps-touchpad-haptics
+dotnet-runtime-10.0
 egl-wayland
 freerdp
 github-copilot-cli

@@ -7,6 +7,7 @@ flatpak
 hyprland-qt-support
 hyprpwcenter
 kdenlive
+lazycron-bin
 linux-headers
 lsp-plugins-lv2
 matugen
