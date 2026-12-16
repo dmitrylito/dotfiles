@@ -1,5 +1,5 @@
-blender
 font-jetbrains-mono-nerd-font
 font-symbols-only-nerd-font
 ghostty
+omarchy
 voxtype

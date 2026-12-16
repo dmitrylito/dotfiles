@@ -49,6 +49,7 @@
     # trusted, so an untrusted entry here fails the cask install outright rather
     # than degrading. Fully-qualified names, kept in sync with casks.txt.
     mac_third_party_casks:
+      - omacom/mac/omarchy
       - peteonrails/voxtype/voxtype
 
     # Hand-edited Omarchy lists (scripts/update_package_lists.sh records

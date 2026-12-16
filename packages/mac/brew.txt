@@ -1,5 +1,4 @@
 ansible
-ast-grep
 bat
 bob
 btop
@@ -19,21 +18,16 @@ imagemagick
 jq
 lazydocker
 lazygit
-luarocks
 mise
 mosh
 poppler
 pre-commit
 rclone
-resvg
 ripgrep
-ripgrep-all
 sevenzip
 starship
 tailscale
-tectonic
 tesseract
-tesseract-lang
 tree-sitter-cli
 wget
 yt-dlp
