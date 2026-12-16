@@ -72,7 +72,8 @@ omniwm.on("window.open", function(event)
     end
     revealOnOpen[bundleId] = nil
     -- Give the app rule a moment to park the window in its slot before toggling it into view.
-    omniwm.timer({ afterSeconds = 0.4 }, function()
+    -- OmniWM rejects timers under 1 second.
+    omniwm.timer({ afterSeconds = 1 }, function()
         omniwm.dispatch(omniwm.cmd.scratchpad("toggle", slot))
     end)
 end, { filter = { bundleId = { "dev.herdr.app", "com.spotify.client" } } })
