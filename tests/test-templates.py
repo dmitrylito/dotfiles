@@ -29,7 +29,7 @@ ENCRYPTED_FIXTURES = {
     "secrets/codex-config-baseline.toml.age": (FIXTURES / "codex-config.toml").read_text(),
 }
 COMMAND_TIMEOUT = 120
-APPLE_OMARCHY = "dlco-5"
+APPLE_OMARCHY = "DLCO-5"
 
 
 def run(command, env, cwd, input=None):
