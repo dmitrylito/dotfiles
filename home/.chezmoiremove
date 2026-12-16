@@ -1,6 +1,7 @@
 # Targets dropped from source that every machine should delete on apply.
 # Interpreted as a template. Ignored targets (.chezmoiignore) are never removed.
 .config/aerospace
+.config/omniwm
 .config/borders
 .config/sketchybar
 .config/yazi

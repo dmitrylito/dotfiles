@@ -192,7 +192,6 @@
 {{ if ne $profile "mac"}}
 .config/karabiner/
 Library/
-.config/omniwm/
 {{ end }}
 
 {{ if eq $profile "mac" }}
