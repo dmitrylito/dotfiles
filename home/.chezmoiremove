@@ -21,6 +21,3 @@
 Library/LaunchAgents/com.dmitrylito.lid-guard.plist
 .local/share/applications/Youtube.desktop
 .local/share/applications/icons/Youtube.png
-.local/bin/omarchy-lock-dpms-guard
-.config/systemd/user/omarchy-lock-dpms-guard.service
-.config/systemd/user/graphical-session.target.wants/omarchy-lock-dpms-guard.service
