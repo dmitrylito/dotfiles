@@ -121,8 +121,9 @@ nothing else serializes work.
 - Never idle on a wait. While CI, a deploy, a backfill or a post-deploy check runs,
   implement or review the next unblocked phase. A wait on data blocks only the work
   that reads it; its code can still be built against fixtures.
-- Overlap stages: start review as soon as a PR opens, send fixes back to the same
-  implementer, and ship PRs that are ready together in one deploy.
+- Overlap stages: start review as soon as a PR opens, send its fixes to a fresh
+  implementer given the PR and the findings (not the one that wrote the change), and
+  ship PRs that are ready together in one deploy.
 - Post-deploy proof wakes on an event (the job's run record, log line or health
   result) with a deadline, never a fixed sleep. It gates only dependent phases.
 - On a red check, read the failing log before pushing a fix. A second failure of the
