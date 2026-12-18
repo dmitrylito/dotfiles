@@ -1000,6 +1000,24 @@ Panel {
   property bool addNeedsPaste: false
   // What to paste, when the sign-in says: Gemini's code, an API key.
   property string addPasteHint: ""
+  // agy 1.6 asks for a plan on stdin after the browser sign-in, and its
+  // prompt has no newline, so the plan lines are the only cue.
+  property var addPlans: null
+  Timer {
+    id: addPlanTimer
+    interval: 300
+    onTriggered: {
+      if (!root.addPlans || !addProcess.running) return
+      if (root.addPlans.length === 1) {
+        addProcess.write("1\n")
+      } else {
+        root.addPasteHint = "Plan number: " + root.addPlans.join(", ")
+        root.addKeyEntry = false
+        root.addNeedsPaste = true
+      }
+      root.addPlans = null
+    }
+  }
   // An API key is the whole sign-in, with no browser login to speak of.
   property bool addKeyEntry: false
   property bool addCheckingCode: false
@@ -1094,6 +1112,8 @@ Panel {
     // newline to read it by, so the field stays a link away the whole time.
     addNeedsPaste = false
     addPasteHint = ""
+    addPlans = null
+    addPlanTimer.stop()
     addKeyEntry = false
     addCheckingCode = false
     addDownloading = false
@@ -1217,6 +1237,17 @@ Panel {
         }
         root.focusKeys()
       }
+      return
+    }
+    if (/^Select a plan for /.test(text)) {
+      addPlans = []
+      addPlanTimer.restart()
+      return
+    }
+    var plan = addPlans ? text.match(/^\s+(\d+)\.\s+(.+)$/) : null
+    if (plan) {
+      addPlans.push(plan[1] + " = " + plan[2].trim())
+      addPlanTimer.restart()
       return
     }
     // On a line of its own, or after OpenCode's "Enter code:".
