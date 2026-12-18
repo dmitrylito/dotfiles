@@ -6,8 +6,8 @@ import Quickshell.Wayland
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
-import "../panels/elsewhen/Model.js" as Reorder
-import "../panels/tailscale" as Tailscale
+import "file:///usr/share/omarchy/shell/plugins/panels/elsewhen/Model.js" as Reorder
+import "file:///usr/share/omarchy/shell/plugins/panels/tailscale" as Tailscale
 
 Panel {
   id: root
