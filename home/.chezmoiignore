@@ -123,6 +123,19 @@
 .config/systemd/user/graphical-session.target.wants/autoframe.service
 {{ end }}
 
+{{ if not (has .chezmoi.hostname (list "DLCO-Home" "fcoffice")) }}
+# Only these hosts get /dev/video10 (ensure-autoframe-v4l2); elsewhere the unit restarts forever.
+.local/bin/autoframe
+.config/systemd/user/autoframe.service
+.config/systemd/user/graphical-session.target.wants/autoframe.service
+{{ end }}
+
+{{ if not (stat (joinPath .chezmoi.homeDir ".config/rclone/rclone.conf")) }}
+# rclone.conf is not managed; without its gdrive-all remote the mount restarts forever.
+.config/systemd/user/rclone-gdrive.service
+.config/systemd/user/graphical-session.target.wants/rclone-gdrive.service
+{{ end }}
+
 {{ if and (not $work) (ne .chezmoi.hostname "DLCO-1") }}
 # FC API login for fc-daily-report (fc-tools repo): work machines, plus DLCO-1, where the
 # daily-report skill and the ops center (which holds the same login) run.
