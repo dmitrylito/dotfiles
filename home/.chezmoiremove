@@ -58,3 +58,6 @@ Library/LaunchAgents/com.dmitrylito.lid-guard.plist
 .codex/skills/bill-service-visits
 .codex/skills/fc-daily-report
 {{ end }}
+.local/share/applications/GCal (Work).desktop
+.local/share/applications/icons/GCal (Work).png
+.local/share/applications/Google Meet (Work).desktop

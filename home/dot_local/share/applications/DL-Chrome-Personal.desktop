@@ -1,6 +1,6 @@
 [Desktop Entry]
 Version=1.0
-Name=Chrome (Personal)
+Name=Google Chrome (Personal)
 GenericName=Web Browser
 Comment=Access the Internet
 Exec=/usr/bin/bash /home/dmitrylito/.local/bin/chromium-profile-launch "Personal" browser %U

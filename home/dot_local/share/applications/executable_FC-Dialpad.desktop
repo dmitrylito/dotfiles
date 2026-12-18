@@ -1,7 +1,7 @@
 [Desktop Entry]
 Version=1.0
-Name=Dialpad
-Comment=Dialpad
+Name=Dialpad (FC)
+Comment=Dialpad (FC)
 Exec=/usr/bin/bash /home/dmitrylito/.local/bin/chromium-profile-launch "Work" webapp "https://dialpad.com/app/"
 Terminal=false
 Type=Application

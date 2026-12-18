@@ -1,7 +1,7 @@
 [Desktop Entry]
 Version=1.0
-Name=FC Chat
-Comment=FC Chat
+Name=Fleet Chaser Chat (FC)
+Comment=Fleet Chaser Chat (FC)
 Exec=/usr/bin/bash /home/dmitrylito/.local/bin/chromium-profile-launch "FC Chat" webapp "https://console.fleetchaser.com/chats"
 Terminal=false
 Type=Application

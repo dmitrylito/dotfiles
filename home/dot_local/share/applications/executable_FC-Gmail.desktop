@@ -1,7 +1,7 @@
 [Desktop Entry]
 Version=1.0
-Name=FC Gmail
-Comment=FC Gmail
+Name=Gmail (FC)
+Comment=Gmail (FC)
 Exec=/usr/bin/bash /home/dmitrylito/.local/bin/chromium-profile-launch "Work" webapp "https://mail.google.com/mail/u/0/#inbox"
 Terminal=false
 Type=Application

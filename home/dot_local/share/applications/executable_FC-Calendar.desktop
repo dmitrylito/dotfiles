@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Name=Google Calendar (FC)
+Comment=Google Calendar (FC)
+Exec=/usr/bin/bash /home/dmitrylito/.local/bin/chromium-profile-launch "Work" webapp "https://calendar.google.com/calendar/u/0/r/week"
+Terminal=false
+Type=Application
+Icon=/home/dmitrylito/.local/share/applications/icons/Google Calendar.png
+StartupNotify=true

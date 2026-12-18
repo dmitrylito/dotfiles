@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Name=Google Meet (FC)
+Comment=Google Meet (FC)
+Exec=/usr/bin/bash /home/dmitrylito/.local/bin/chromium-profile-launch "Work" webapp "https://meet.google.com/home"
+Terminal=false
+Type=Application
+Icon=/home/dmitrylito/.local/share/applications/icons/Google Meet.png
+StartupNotify=true

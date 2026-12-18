@@ -1,7 +1,7 @@
 [Desktop Entry]
 Version=1.0
-Name=Linear
-Comment=Linear
+Name=Linear (FC)
+Comment=Linear (FC)
 Exec=/usr/bin/bash /home/dmitrylito/.local/bin/chromium-profile-launch "Work" webapp "https://linear.app/fleetchaser/team/OPS/all"
 Terminal=false
 Type=Application

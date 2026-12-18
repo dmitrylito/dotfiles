@@ -1,6 +1,6 @@
 [Desktop Entry]
 Version=1.0
-Name=Chrome (FC-Tasks)
+Name=Google Chrome (FC Tasks)
 GenericName=Web Browser
 Comment=Access the Internet
 Exec=/usr/bin/bash /home/dmitrylito/.local/bin/chromium-profile-launch "FC Tasks" browser %U
