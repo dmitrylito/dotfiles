@@ -61,7 +61,6 @@ moved to `DLCO-3` on 2026-12-21.
     `~/.cache/llama.cpp/manual/`; archived unused models live in
     `/data/backups/dlco1-archive/llm-models/`.
   - `cer-staging` (`~/Projects/cer-backend/docker/`): `:18001` + postgres.
-  - `billingapp` (`~/Projects/billingapp/docker/`): Streamlit `:8501`.
   - `caddy` (`~/docker-appdata/caddy/`): Caddy + `cloudflared` + `keepalived`.
 - **Podman (rootless Quadlets):** `media` pod (Plex `:32400` w/ Intel iGPU,
   Sonarr `:8989`, Radarr `:7878`), `gluetun` + `qbittorrent` (`:8181`, VPN namespace),

@@ -21,10 +21,6 @@
 	handle @backend {
 		reverse_proxy {{ $dlco1 }}:8000
 	}
-	@billing host billing.dlco.us
-	handle @billing {
-		reverse_proxy {{ $dlco1 }}:8501
-	}
 	@books host books.dlco.us
 	handle @books {
 		reverse_proxy {{ $dlco3 }}:8085
