@@ -101,6 +101,10 @@
 			flush_interval -1
 		}
 	}
+	@platform-db host platform-db.dlco.us
+	handle @platform-db {
+		reverse_proxy {{ $dlco1 }}:11439
+	}
 	@plex host plex.dlco.us
 	handle @plex {
 		reverse_proxy {{ $dlco1pod }}:32400
