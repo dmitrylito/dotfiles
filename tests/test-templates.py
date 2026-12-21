@@ -135,13 +135,7 @@ def validate_case(profile, work, hostname, staged, scratch, base_env, age):
     assert ("ROCR_VISIBLE_DEVICES=0" in state[".zshenv"]["contents"]) == (profile == "omarchy" and hostname == "fcoffice"), label
     for unit in ("minecraft-save.service", "minecraft-save.timer", "timers.target.wants/minecraft-save.timer"):
         assert (f".config/systemd/user/{unit}" in state) == (profile == "server" and hostname == "DLCO-1"), f"{label}: {unit}"
-    for owner, services in {
-        "DLCO-1": ("minecraft",),
-    }.items():
-        for service in services:
-            assert (f".config/containers/systemd/{service}.container" in state) == (profile == "server" and hostname == owner), f"{label}: {service} ownership"
     assert "docker-appdata/homepage/services.yaml" not in state, label
-    assert (".config/containers/storage.conf" in state) == (profile == "server" and hostname == "DLCO-3"), label
     codex = tomllib.loads(state[".codex/config.toml"]["contents"])
     ops_mcp = codex["mcp_servers"]["ops-center"]
     assert ops_mcp["url"] == "https://ops.dlco.us/mcp", label

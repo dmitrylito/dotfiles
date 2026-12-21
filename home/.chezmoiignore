@@ -220,8 +220,7 @@ Library/
 {{ end }}
 
 {{ if ne $profile "server" }}
-# Podman quadlets and their app config live only where the containers run.
-.config/containers/
+# Server docker appdata lives only where the containers run.
 docker-appdata/
 
 # Remote Control daemon only makes sense on the always-on server.
@@ -259,11 +258,7 @@ docker-appdata/caddy/
 .config/systemd/user/minecraft-save.timer
 .config/systemd/user/timers.target.wants/minecraft-save.timer
 {{ end }}
-{{ if ne .chezmoi.hostname "DLCO-1" }}
-.config/containers/systemd/minecraft.container
-{{ end }}
 {{ if ne .chezmoi.hostname "DLCO-3" }}
-.config/containers/storage.conf
 .chezmoiscripts/executable_sync-media-homepage.sh
 .config/systemd/user/media-downloads.service
 {{ end }}

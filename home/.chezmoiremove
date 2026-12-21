@@ -34,6 +34,11 @@
 .config/systemd/user/media-podman-proxy.service
 .config/systemd/user/media-podman-proxy.socket
 .config/systemd/user/media-podman-tunnel.service
+.config/containers/storage.conf
+.config/containers/systemd/minecraft.container
+.config/containers/systemd/AGENTS.md
+.config/containers/systemd/CLAUDE.md
+.config/containers/systemd/GEMINI.md
 .local/bin/claude-prune-agents
 .config/systemd/user/claude-prune-agents.service
 .config/systemd/user/claude-prune-agents.timer
