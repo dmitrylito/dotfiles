@@ -96,7 +96,6 @@ path=(
   $HOME/go/bin
   $HOME/.cargo/bin
   $HOME/.cache/.bun/bin
-  $HOME/.opencode/bin
   $XDG_DATA_HOME/bob/nvim-bin
   /usr/local/bin
   $path
@@ -145,14 +144,9 @@ export HOMEBREW_AUTO_UPDATE_QUIET=1
 export HOMEBREW_NO_ENV_HINTS=1
 export HOMEBREW_BAT=1
 
-# gcloud installs to a different prefix on every machine (pacman /opt, macOS
-# homebrew, upstream tarball in $HOME) — probe instead of branching per profile.
-# Setting CLOUDSDK_HOME is what makes it work everywhere: the omz `gcloud` plugin
-# sources path.zsh.inc and completion.zsh.inc from it, but only otherwise probes
-# /usr/share, so homebrew prefixes used to need their own branch.
-for _gcloud_root in /opt/google-cloud-cli /opt/homebrew/share/google-cloud-sdk \
-                    /usr/share/google-cloud-sdk "$HOME/google-cloud-sdk" \
-                    "$HOME/.local/share/mise/installs/gcloud/latest"; do
+for _gcloud_root in "$HOME/.local/share/mise/installs/gcloud/latest" \
+                    /opt/google-cloud-cli /opt/homebrew/share/google-cloud-sdk \
+                    /usr/share/google-cloud-sdk; do
   if [[ -f "$_gcloud_root/path.zsh.inc" ]]; then
     export CLOUDSDK_HOME="${CLOUDSDK_HOME:-$_gcloud_root}"
     break
