@@ -97,11 +97,11 @@ hl.on("monitor.added", configure_lg_dual_mode)
 hl.on("monitor.layout_changed", configure_lg_dual_mode)
 
 -- Silent, so a launch never flashes the scratchpad over whatever is in front (this
--- is how work-mode starts it). SUPER + D reveals it after a cold launch instead --
+-- is how work-mode starts it). SUPER + R reveals it after a cold launch instead --
 -- see spotify_toggle in bindings.lua. Nothing autostarts spotify.
 o.window({ class = "^(spotify)$" }, { workspace = "special:spotify silent" })
 {{- if eq .chezmoi.arch "arm64" }}
--- Spotify has no ARM build; SUPER + D opens the web player there.
+-- Spotify has no ARM build; SUPER + R opens the web player there.
 o.window({ class = "^chrome-open\\.spotify\\.com.*$" }, { workspace = "special:spotify silent" })
 {{- end }}
 
