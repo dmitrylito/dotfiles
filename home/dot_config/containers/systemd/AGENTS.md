@@ -79,8 +79,9 @@ while the vanilla server is running.
   is back on `:latest` (now 5.2.3). Gluetun publishes the qBittorrent WebUI on host
   port `8181` for the existing protected proxy path. Radarr, Sonarr, Shelfmark, and
   other local integrations reach it at `172.17.0.1:8181` or `192.168.0.11:8181`.
-  The `WebUI\AuthSubnetWhitelist` covers only `192.168.0.11/32`; remote clients still
-  authenticate through the existing front-end access controls.
+  The `WebUI\AuthSubnetWhitelist` covers only `192.168.0.11/32` and
+  `192.168.0.13/32` (for Homepage's widget); remote clients still authenticate
+  through the existing front-end access controls.
 - **Storage layout**: app config under `/home/dmitrylito/docker-appdata/<svc>` on DLCO-1 and
   `/data/docker-appdata/<svc>` on DLCO-3,
   media under `/data/media`, download scratch under `/scratch` on DLCO-1.

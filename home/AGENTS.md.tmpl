@@ -6,10 +6,9 @@ Omarchy (Hyprland with Lua config, Quickshell-based omarchy shell, Ghostty), whi
 (Docker/Podman stacks, ZFS, GPUs) and a dev host for Fleetchaser apps. It's the `omarchy` profile
 of a multi-machine chezmoi setup.
 {{- else if eq (.profile | lower) "server" -}}
-You're working with **Dmitry** on host `{{ .chezmoi.hostname }}` — a headless Arch **server** that's
-both a homelab (Docker/Podman stacks, ZFS, GPUs) and a dev host for Fleetchaser apps. It's the
-`server` profile of a multi-machine chezmoi setup; desktop tooling (Omarchy, Hyprland, Ghostty) is
-NOT present here.
+You're working with **Dmitry** on host `{{ .chezmoi.hostname }}` — a headless Arch **server** in
+the DLCO homelab fleet (`server` profile of a multi-machine chezmoi setup; desktop tooling such
+as Omarchy, Hyprland, and Ghostty is NOT present here).
 {{- else if eq (.profile | lower) "mac" -}}
 You're working with **Dmitry** on host `{{ .chezmoi.hostname }}` — a **macOS** dev machine for
 Fleetchaser apps (Ghostty, stock macOS window tiling). It's the `mac` profile of a multi-machine chezmoi setup; the
@@ -49,9 +48,15 @@ managed target (`~/.zshrc`, `~/.config/**`, `~/.claude/**`, …) is silently wip
 {{ if eq (.profile | lower) "server" }}
 ## Operating this box
 
-**`~/SERVER.md` is the operational reference** — services and compose stacks, ports, the nightly DB
-refresh, ZFS pools (`/data`, `/scratch`), what is precious vs disposable, and the disk-cleanup
-runbook. Read it before touching Docker, storage, or cleanup here.
+**`~/.local/share/chezmoi/docs/homelab-architecture.md`** is the canonical fleet architecture
+reference (DLCO-1/2/3 roles, IPs, network/DNS/Caddy/Omada, service placement, and packages).
+{{- if eq .chezmoi.hostname "DLCO-1" }}
+**`~/SERVER.md`** is DLCO-1's host-local runbook (nightly DB refresh, ZFS pools, precious vs
+disposable paths, and safe disk-cleanup commands). Read both before touching Docker, storage,
+or cleanup here.
+{{- else }}
+Read it before touching services, networking, storage, or cleanup here.
+{{- end }}
 
 **Files for Dmitry go to the machine he is connected from.** This box is headless, so when
 you hand him a file (PDF, report, export), also `scp` it to `~/Downloads/` on his client and

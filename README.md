@@ -100,15 +100,17 @@ only after the full apply reaches its final service checks. Reinitializing a
 completed bootstrap skips provisioning. Ordinary status/diff commands and init
 dry runs never provision through the bootstrap hook.
 
-The `server` profile shares [OS package declarations](packages/README.md) with
-DLCO-1, including the ZFS/NVIDIA stack. Bootstrap postpones undeclared-package
+The `server` profile shares [OS package declarations](packages/README.md) across
+the DLCO fleet (`packages/server/`), with host-specific additions (e.g. ZFS on
+DLCO-1, libvirt on DLCO-2) and exclusions (e.g. NVIDIA on DLCO-2/DLCO-3) under
+`packages/server/hosts/`. See [docs/homelab-architecture.md](docs/homelab-architecture.md)
+for the live 3-node server topology. Bootstrap postpones undeclared-package
 pruning and package publication/convergence until the full apply. The full apply
 activates those shared policies; this is not a minimal generic Arch profile.
-The ZFS module requires booting `linux-lts`; select that in the machine's
-bootloader before a planned reboot. Disk layouts, bootloader entries, network
-identity, application data, and hostname-gated production services are not cloned
-from DLCO-1. Existing dotfiles should be backed up before enrolling an established
-account.
+Every server boots Limine into the `linux-lts` UKI. Disk layouts, bootloader
+entries, network identity, application data, and hostname-gated production
+services are not cloned from DLCO-1. Existing dotfiles should be backed up
+before enrolling an established account.
 
 Bootstrap uses the official [chezmoi init](https://www.chezmoi.io/reference/commands/init/)
 and [hooks](https://www.chezmoi.io/reference/configuration-file/hooks/) interfaces,

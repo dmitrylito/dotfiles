@@ -12,9 +12,12 @@
 - Packages are tracked under `packages/mac/`; reconciliation is an explicit reviewed command.
 {{- else -}}
 {{- if eq (.profile | lower) "server" -}}
-- Packages never sync or remove themselves. Regenerate deliberately with
-  `~/.local/share/chezmoi/scripts/update_server_package_lists.sh`,
-  review the diff, and run `scripts/reconcile-packages.sh --check` before reconciliation.
+- Packages are declared in `~/.local/share/chezmoi/packages/server/` (shared
+  lists plus per-host `hosts/<HOST>/{added,excluded}-pacman.txt`). Pushing list
+  changes triggers `chezmoi-server-package-converge.service` to install missing
+  entries and prune undeclared explicit leaves; manual pacman/yay installs
+  trigger debounced capture. See `packages/README.md` before changing lists, and
+  run `scripts/reconcile-packages.sh --check` for manual audits.
 {{- else -}}
 - Omarchy package lists in `~/.local/share/chezmoi/packages/omarchy/` are hand-edited.
   `czu` runs `scripts/update_package_lists.sh` (interactive, needs a TTY) to record drift;

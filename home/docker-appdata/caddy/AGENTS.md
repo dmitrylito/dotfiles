@@ -16,9 +16,11 @@ Proxy Manager on DLCO-2.
 `192.168.0.3` is the floating VIP. DLCO-3 has the highest priority and reclaims
 it after recovery with a 10-second preemption delay. The `$dlco2` backend
 variable in `Caddyfile.tmpl` points to DLCO-2's fixed `.12` address.
-CER production runs on DLCO-3 at `192.168.0.13:18000`.
-The CDL practice quiz (`~/Projects/cdl-webapp`) runs on DLCO-3 at `192.168.0.13:18200`.
-VSL Supabase runs on DLCO-3 at `192.168.0.13:18100`.
+DLCO-3 hosts CER production (`192.168.0.13:18000`), CDL practice quiz
+(`192.168.0.13:18200`), VSL Supabase (`192.168.0.13:18100`), AdGuard Home Web UI
+(`192.168.0.13:3008`), Uptime Kuma (`192.168.0.13:3001`), and Omada Controller
+(`192.168.0.2:8043` via `omada0` macvlan). See `docs/homelab-architecture.md`
+in the chezmoi repo for the full 3-node inventory.
 
 ## Public ingress: Cloudflare tunnel `dlco`
 
