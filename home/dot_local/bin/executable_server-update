@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # server-update — `omarchy update` for the DLCO servers: pacman, AUR, orphans, mise, chezmoi,
-# moshi-hook, reboot check. Quiet: one line per step, full output only for a step that failed.
+# moshi-hook, codex, reboot check. Quiet: one line per step, full output only for a step that failed.
 # Everything is also written to ~/.cache/server-update.log.
 #
 # Usage:
@@ -167,6 +167,28 @@ moshi_update() {
 }
 if [[ -x $HOME/.local/bin/moshi-hook ]]; then
   step "Moshi (moshi-hook update)" moshi_update || status=1
+fi
+
+# Standalone Codex pins the managed daemon package on Linux, so `codex update` skips it.
+# Sync the daemon from the updated CLI only when the installed or running version drifts,
+# so routine runs don't restart the daemon and interrupt active sessions.
+codex_update() {
+  codex update </dev/null || return
+  local info
+  info=$(codex app-server daemon version 2>/dev/null) || return 0
+  if /usr/bin/python3 -c '
+import json, sys
+d = json.load(sys.stdin)
+cli = d.get("cliVersion")
+managed = d.get("managedCodexVersion")
+running = d.get("appServerVersion")
+sys.exit(0 if cli and managed and (managed != cli or (running and running != cli)) else 1)
+' <<<"$info" 2>/dev/null; then
+    codex app-server daemon update --from-cli --yes
+  fi
+}
+if command -v codex >/dev/null; then
+  step "Codex (codex update + daemon)" codex_update || status=1
 fi
 
 running_kernel=$(uname -r)
