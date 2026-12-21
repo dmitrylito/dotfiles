@@ -137,7 +137,7 @@ def validate_case(profile, work, hostname, staged, scratch, base_env, age):
         assert (f".config/systemd/user/{unit}" in state) == (profile == "server" and hostname == "DLCO-1"), f"{label}: {unit}"
     for owner, services in {
         "DLCO-1": ("plex", "qbittorrent", "gluetun", "minecraft"),
-        "DLCO-3": ("homepage", "audiobookshelf", "calibre-web", "shelfmark"),
+        "DLCO-3": ("homepage",),
     }.items():
         for service in services:
             assert (f".config/containers/systemd/{service}.container" in state) == (profile == "server" and hostname == owner), f"{label}: {service} ownership"
@@ -148,7 +148,7 @@ def validate_case(profile, work, hostname, staged, scratch, base_env, age):
         assert "192.168.0.2:" not in pod, label
         assert ("32400" in pod) == (hostname == "DLCO-1"), label
     if profile == "server" and hostname == "DLCO-3":
-        for service in ("audiobookshelf", "calibre-web", "homepage", "shelfmark"):
+        for service in ("homepage",):
             contents = state[f".config/containers/systemd/{service}.container"]["contents"]
             assert "Volume=/home/dmitrylito/docker-appdata" not in contents, label
             assert "Volume=/data/docker-appdata/" in contents, label

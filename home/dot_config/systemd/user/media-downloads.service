@@ -1,7 +1,6 @@
 [Unit]
 Description=Read-only DLCO-1 torrent downloads for Shelfmark
 After=network-online.target
-Upholds=shelfmark.service
 StartLimitIntervalSec=300
 StartLimitBurst=10
 

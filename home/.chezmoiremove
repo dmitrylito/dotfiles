@@ -20,6 +20,9 @@
 .config/containers/systemd/prowlarr.container
 .config/containers/systemd/seerr.container
 .config/containers/systemd/flaresolverr.container
+.config/containers/systemd/audiobookshelf.container
+.config/containers/systemd/calibre-web.container
+.config/containers/systemd/shelfmark.container
 .local/bin/claude-prune-agents
 .config/systemd/user/claude-prune-agents.service
 .config/systemd/user/claude-prune-agents.timer
