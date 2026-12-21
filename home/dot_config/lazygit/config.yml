@@ -6,6 +6,7 @@ git:
 # Omarchy machines layer ~/.local/state/omarchy/current/theme/lazygit.yml over this
 # theme through ~/.local/bin/lazygit; every other profile uses it as is.
 gui:
+  nerdFontsVersion: "3"
   showRandomTip: false
   showCommandLog: false
   theme:
