@@ -15,6 +15,7 @@ Environment=VERSION=26.4.1
 Environment=MODRINTH_PROJECTS=fabric-api,fabric-language-kotlin,polymer,lithium,ferrite-core,chunky,universal-graves,styled-chat,ledger
 Environment=MEMORY=8G
 Environment=TZ=America/New_York
+Environment=ENABLE_WHITELIST=true
 
 HealthCmd=mc-health
 HealthInterval=30s
