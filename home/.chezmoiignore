@@ -252,6 +252,11 @@ docker-appdata/
 docker-appdata/caddy/
 {{ end }}
 
+{{ if or (ne $profile "server") (ne .chezmoi.hostname "DLCO-1") }}
+.config/systemd/user/minecraft-save.service
+.config/systemd/user/minecraft-save.timer
+.config/systemd/user/timers.target.wants/minecraft-save.timer
+{{ end }}
 {{ if ne .chezmoi.hostname "DLCO-1" }}
 {{ range list "plex" "sonarr" "radarr" "qbittorrent" "gluetun" "minecraft" "minecraft-vanilla" }}
 .config/containers/systemd/{{ . }}.container

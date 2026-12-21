@@ -133,6 +133,8 @@ def validate_case(profile, work, hostname, staged, scratch, base_env, age):
     if profile == "server":
         assert state[".config/secrets/github-mcp.env"]["contents"].strip() == "GITHUB_PERSONAL_ACCESS_TOKEN=validation-only-token", label
     assert ("ROCR_VISIBLE_DEVICES=0" in state[".zshenv"]["contents"]) == (profile == "omarchy" and hostname == "fcoffice"), label
+    for unit in ("minecraft-save.service", "minecraft-save.timer", "timers.target.wants/minecraft-save.timer"):
+        assert (f".config/systemd/user/{unit}" in state) == (profile == "server" and hostname == "DLCO-1"), f"{label}: {unit}"
     for owner, services in {
         "DLCO-1": ("plex", "sonarr", "radarr", "qbittorrent", "gluetun", "minecraft", "minecraft-vanilla"),
         "DLCO-3": ("seerr", "prowlarr", "flaresolverr", "homepage", "audiobookshelf", "calibre-web", "shelfmark"),

@@ -1,0 +1,9 @@
+[Unit]
+Description=Save the Minecraft world and player data
+After=minecraft-vanilla.service
+
+[Service]
+Type=oneshot
+ExecCondition=/usr/bin/systemctl --user is-active --quiet minecraft-vanilla.service
+ExecStart=/usr/bin/podman exec minecraft-vanilla rcon-cli save-all flush
+TimeoutStartSec=45s
