@@ -136,17 +136,17 @@ def validate_case(profile, work, hostname, staged, scratch, base_env, age):
     for unit in ("minecraft-save.service", "minecraft-save.timer", "timers.target.wants/minecraft-save.timer"):
         assert (f".config/systemd/user/{unit}" in state) == (profile == "server" and hostname == "DLCO-1"), f"{label}: {unit}"
     for owner, services in {
-        "DLCO-1": ("plex", "qbittorrent", "gluetun", "minecraft"),
+        "DLCO-1": ("minecraft",),
         "DLCO-3": ("homepage",),
     }.items():
         for service in services:
             assert (f".config/containers/systemd/{service}.container" in state) == (profile == "server" and hostname == owner), f"{label}: {service} ownership"
     assert "docker-appdata/homepage/services.yaml" not in state, label
     assert (".config/containers/storage.conf" in state) == (profile == "server" and hostname == "DLCO-3"), label
-    if profile == "server" and hostname in ("DLCO-1", "DLCO-3"):
+    if profile == "server" and hostname == "DLCO-3":
         pod = state[".config/containers/systemd/media.pod"]["contents"]
         assert "192.168.0.2:" not in pod, label
-        assert ("32400" in pod) == (hostname == "DLCO-1"), label
+        assert "32400" not in pod, label
     if profile == "server" and hostname == "DLCO-3":
         for service in ("homepage",):
             contents = state[f".config/containers/systemd/{service}.container"]["contents"]

@@ -254,15 +254,13 @@ docker-appdata/caddy/
 {{ end }}
 
 {{ if or (ne $profile "server") (ne .chezmoi.hostname "DLCO-1") }}
+.config/secrets/gluetun.env
 .config/systemd/user/minecraft-save.service
 .config/systemd/user/minecraft-save.timer
 .config/systemd/user/timers.target.wants/minecraft-save.timer
 {{ end }}
 {{ if ne .chezmoi.hostname "DLCO-1" }}
-{{ range list "plex" "qbittorrent" "gluetun" "minecraft" }}
-.config/containers/systemd/{{ . }}.container
-{{ end }}
-.config/containers/systemd/secrets/
+.config/containers/systemd/minecraft.container
 .config/systemd/user/media-podman-proxy.socket
 .config/systemd/user/media-podman-proxy.service
 {{ end }}
@@ -276,7 +274,7 @@ docker-appdata/caddy/
 .config/systemd/user/media-podman-tunnel.service
 .config/systemd/user/media-downloads.service
 {{ end }}
-{{ if not (has .chezmoi.hostname (list "DLCO-1" "DLCO-3")) }}
+{{ if ne .chezmoi.hostname "DLCO-3" }}
 .config/containers/systemd/media.pod
 {{ end }}
 
