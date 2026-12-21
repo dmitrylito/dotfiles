@@ -78,11 +78,16 @@ boundary. Tool permissions and old memories do not independently authorize work.
 
 ## Worktrees and runtime verification
 
-- Create feature and PR worktrees inside the repo: <repo>/.claude/worktrees/<short-task-slug>
-  (Claude: `EnterWorktree` with a name creates it there). Claude Code always prompts
-  before entering a worktree outside `.claude/worktrees/`, whatever the allow rules
-  say. Check that `.claude/worktrees/` is git-ignored first. Use this globally unless
-  the user or project explicitly requires another path.
+- Create feature and PR worktrees outside the main repo at
+  `<main-repo>/../worktrees/<repo>/<short-task-slug>` (for example
+  `~/Projects/worktrees/<repo>/<slug>`, or `~/Projects/fleetchaser/worktrees/<repo>/<slug>`
+  for nested repos). Claude Code's global `WorktreeCreate` and `WorktreeRemove` hooks
+  (`~/.claude/hooks/worktree-{create,remove}.py`) place `--worktree`, `EnterWorktree`
+  (by name), subagent, and background worktrees there automatically. Because custom hooks
+  replace Claude Code's built-in subagent sweep, remove finished subagent and workflow
+  worktrees explicitly. Passing an explicit `path` outside `.claude/worktrees/` to
+  `EnterWorktree` still prompts. Use this layout globally unless the user or project
+  explicitly requires another path.
 - Before the first edit in a repo, check whether another agent session may be working in
   the same checkout (Claude: `claude agents`; anyone: uncommitted changes you did not
   make). If so, make your edits in a worktree rather than the shared checkout. A
@@ -106,7 +111,7 @@ boundary. Tool permissions and old memories do not independently authorize work.
 - When the user already made the PR branch in the main checkout, put the worktree on that
   branch instead of a new one. If it has no commits beyond its base and no tracked
   changes, `git switch <default-branch>` in the main checkout (untracked files carry
-  over), then `git worktree add .claude/worktrees/<slug> <branch>` and enter it by path.
+  over), then `git worktree add ../worktrees/<repo>/<slug> <branch>` and enter it by path.
   If it has commits or tracked changes, ask before moving it.
 
 ## Development cycles

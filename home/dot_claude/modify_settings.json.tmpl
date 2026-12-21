@@ -79,6 +79,11 @@ NVIM_FOLLOW = "sh '" + HOME + "/.claude/hooks/nvim-follow.sh' "
 NVIM_FOLLOW_MATCHER = "Edit|Write|MultiEdit|NotebookEdit"
 NVIM_FOLLOW_HOOKS = {"PreToolUse": "pre", "PostToolUse": "post"}
 
+WORKTREE_HOOKS = {
+    "WorktreeCreate": ("python3 '" + HOME + "/.claude/hooks/worktree-create.py'", 60),
+    "WorktreeRemove": ("python3 '" + HOME + "/.claude/hooks/worktree-remove.py'", 30),
+}
+
 BASELINE = {
     "agentPushNotifEnabled": True,
     "autoCompactEnabled": False,
@@ -458,6 +463,32 @@ def enforce_nvim_follow_hooks(hooks):
     return hooks
 
 
+def is_worktree_group(group):
+    entries = group.get("hooks") if isinstance(group, dict) else None
+    return isinstance(entries, list) and any(
+        isinstance(e, dict)
+        and (
+            "worktree-create.py" in str(e.get("command", ""))
+            or "worktree-remove.py" in str(e.get("command", ""))
+        )
+        for e in entries
+    )
+
+
+def enforce_worktree_hooks(hooks):
+    for groups in hooks.values():
+        if isinstance(groups, list):
+            groups[:] = [g for g in groups if not is_worktree_group(g)]
+    for event, (command, timeout) in WORKTREE_HOOKS.items():
+        groups = hooks.get(event)
+        if not isinstance(groups, list):
+            groups = hooks[event] = []
+        groups.insert(0, {
+            "hooks": [{"command": command, "timeout": timeout, "type": "command"}],
+        })
+    return hooks
+
+
 # Deleted from the live file on every apply so Claude Code's own default applies. Every
 # established box already wrote these keys, so dropping them from BASELINE alone would not.
 REMOVED_KEYS = ("cleanupPeriodDays",)
@@ -543,6 +574,7 @@ current["hooks"] = enforce_moshi_hooks(current.get("hooks"), BASELINE["hooks"])
 enforce_style_hooks(current["hooks"])
 enforce_program_status_hooks(current["hooks"])
 enforce_nvim_follow_hooks(current["hooks"])
+enforce_worktree_hooks(current["hooks"])
 enforce_scalars(current, ENFORCED_SCALARS)
 remove_keys(current, REMOVED_KEYS)
 enforce_disabled_plugins(current, DISABLED_PLUGINS)
