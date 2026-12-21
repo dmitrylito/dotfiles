@@ -148,6 +148,10 @@
 	handle @adguard {
 		reverse_proxy {{ $dlco3 }}:3008
 	}
+	@adguard2 host adguard2.init.dlco.us
+	handle @adguard2 {
+		reverse_proxy {{ $dlco2 }}:3008
+	}
 	@dlco1 host dlco1.init.dlco.us
 	handle @dlco1 {
 		reverse_proxy https://{{ $dlco1 }}:9090 {

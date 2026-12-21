@@ -17,7 +17,7 @@ function icon(name) {
 }
 BEGIN {
     cat["audiobooks"] = "Media"; cat["books"] = "Media"; cat["calibre"] = "Media"; cat["plex"] = "Media"; cat["seerr"] = "Media"
-    cat["adguard"] = "Home & Network"; cat["omada"] = "Home & Network"; cat["ha"] = "Home & Network"
+    cat["adguard"] = "Home & Network"; cat["adguard2"] = "Home & Network"; cat["omada"] = "Home & Network"; cat["ha"] = "Home & Network"
     cat["dlco1"] = "Servers"; cat["dlco2"] = "Servers"; cat["dlco3"] = "Servers"
     cat["chat"] = "Work"; cat["cer"] = "Personal"; cat["cer-staging"] = "Personal"; cat["vsl"] = "Personal"
     cat["backend"] = "Work"; cat["billing"] = "Work"; cat["console"] = "Work"
@@ -25,13 +25,13 @@ BEGIN {
     skip["home"] = 1; skip["sonarr"] = 1; skip["radarr"] = 1; skip["prowlarr"] = 1; skip["torrent"] = 1; skip["kuma"] = 1
     icons["audiobooks"] = "audiobookshelf.png"; icons["books"] = "shelfmark.png"; icons["calibre"] = "calibre-web.png"
     icons["plex"] = "plex.png"; icons["seerr"] = "overseerr.png"; icons["vsl"] = "supabase.png"
-    icons["adguard"] = "adguard-home.png"; icons["ha"] = "home-assistant.png"; icons["omada"] = "omada.png"
+    icons["adguard"] = "adguard-home.png"; icons["adguard2"] = "adguard-home.png"; icons["ha"] = "home-assistant.png"; icons["omada"] = "omada.png"
     icons["dlco1"] = "cockpit.png"; icons["dlco2"] = "cockpit.png"; icons["dlco3"] = "cockpit.png"
     icons["cer"] = "mdi-office-building"; icons["cer-staging"] = "mdi-office-building-outline"; icons["backend"] = "mdi-api"
     icons["billing"] = "mdi-cash-multiple"; icons["chat"] = "mdi-chat-outline"; icons["console"] = "mdi-console"
     icons["fcbot"] = "mdi-robot-outline"; icons["liveevents"] = "mdi-broadcast"
     prefer["fcbot"] = "ops.dlco.us"
-    label["fcbot"] = "Ops Center"; label["ha"] = "Home Assistant"; label["adguard"] = "AdGuard Home"; label["omada"] = "Omada"
+    label["fcbot"] = "Ops Center"; label["ha"] = "Home Assistant"; label["adguard"] = "AdGuard Home"; label["adguard2"] = "AdGuard Home (DLCO-2)"; label["omada"] = "Omada"
     label["plex"] = "Plex"; label["seerr"] = "Seerr"; label["audiobooks"] = "Audiobookshelf"; label["books"] = "Shelfmark"
     label["calibre"] = "Calibre"; label["dlco1"] = "DLCO-1 Cockpit"; label["dlco2"] = "DLCO-2 Cockpit"
     label["dlco3"] = "DLCO-3 Cockpit"; label["cer"] = "CER Admin"; label["cer-staging"] = "CER Admin (staging)"

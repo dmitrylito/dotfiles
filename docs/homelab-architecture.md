@@ -43,7 +43,7 @@ moved to `DLCO-3` on 2026-12-21.
 - **LAN VIP (`192.168.0.3`):** Keepalived VRRP across DLCO-3 (priority 150,
   primary), DLCO-1 (priority 100), and DLCO-2 (priority 50).
 - **Private admin names (`*.init.dlco.us`):** served by Caddy over Tailscale
-  (`adguard`, `omada`, `kuma`/`uptime`, `torrent`, `dlco1`/`dlco2`/`dlco3` Cockpit).
+  (`adguard`, `adguard2`, `omada`, `kuma`/`uptime`, `torrent`, `dlco1`/`dlco2`/`dlco3` Cockpit).
 
 ## Service placement
 
