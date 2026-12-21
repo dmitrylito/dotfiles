@@ -137,21 +137,11 @@ def validate_case(profile, work, hostname, staged, scratch, base_env, age):
         assert (f".config/systemd/user/{unit}" in state) == (profile == "server" and hostname == "DLCO-1"), f"{label}: {unit}"
     for owner, services in {
         "DLCO-1": ("minecraft",),
-        "DLCO-3": ("homepage",),
     }.items():
         for service in services:
             assert (f".config/containers/systemd/{service}.container" in state) == (profile == "server" and hostname == owner), f"{label}: {service} ownership"
     assert "docker-appdata/homepage/services.yaml" not in state, label
     assert (".config/containers/storage.conf" in state) == (profile == "server" and hostname == "DLCO-3"), label
-    if profile == "server" and hostname == "DLCO-3":
-        pod = state[".config/containers/systemd/media.pod"]["contents"]
-        assert "192.168.0.2:" not in pod, label
-        assert "32400" not in pod, label
-    if profile == "server" and hostname == "DLCO-3":
-        for service in ("homepage",):
-            contents = state[f".config/containers/systemd/{service}.container"]["contents"]
-            assert "Volume=/home/dmitrylito/docker-appdata" not in contents, label
-            assert "Volume=/data/docker-appdata/" in contents, label
     codex = tomllib.loads(state[".codex/config.toml"]["contents"])
     ops_mcp = codex["mcp_servers"]["ops-center"]
     assert ops_mcp["url"] == "https://ops.dlco.us/mcp", label

@@ -1,4 +1,1 @@
-podman:
-  socket: /var/run/docker.sock
-podman-dlco1:
-  socket: /remote-podman/podman.sock
+# Container monitoring is handled by Komodo and Uptime Kuma; no direct Docker socket mounted.

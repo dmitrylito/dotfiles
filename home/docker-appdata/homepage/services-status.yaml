@@ -6,7 +6,6 @@
         siteMonitor: https://uptime.init.dlco.us
         widget:
           type: uptimekuma
-          # Rootless Podman pasta maps 192.168.0.13 to media.pod itself; use host.containers.internal to reach Docker on DLCO-3.
-          url: http://host.containers.internal:3001
+          url: http://192.168.0.13:3001
           slug: homelab
           fields: [up, down, uptime, incident]

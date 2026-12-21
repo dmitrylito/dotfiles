@@ -27,9 +27,13 @@
 .config/containers/systemd/gluetun.container
 .config/containers/systemd/qbittorrent.container
 .config/containers/systemd/secrets/gluetun.env
-{{ if eq .chezmoi.hostname "DLCO-1" }}
 .config/containers/systemd/media.pod
-{{ end }}
+.config/containers/systemd/homepage.container
+.config/containers/systemd/matter-server.container
+.config/containers/rootful/homeassistant.container
+.config/systemd/user/media-podman-proxy.service
+.config/systemd/user/media-podman-proxy.socket
+.config/systemd/user/media-podman-tunnel.service
 .local/bin/claude-prune-agents
 .config/systemd/user/claude-prune-agents.service
 .config/systemd/user/claude-prune-agents.timer
