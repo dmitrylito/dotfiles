@@ -86,6 +86,16 @@
 		}
 		reverse_proxy {{ $dlco3 }}:3000
 	}
+	@komodo-hook host komodo-hook.dlco.us
+	handle @komodo-hook {
+		@listener path /listener/*
+		handle @listener {
+			reverse_proxy {{ $dlco3 }}:9120
+		}
+		handle {
+			respond 404
+		}
+	}
 	@liveevents host liveevents.dlco.us
 	handle @liveevents {
 		reverse_proxy {{ $dlco1 }}:8080
@@ -174,6 +184,10 @@
 				tls_insecure_skip_verify
 			}
 		}
+	}
+	@komodo host komodo.init.dlco.us
+	handle @komodo {
+		reverse_proxy {{ $dlco3 }}:9120
 	}
 	@kuma host kuma.init.dlco.us uptime.init.dlco.us
 	handle @kuma {
