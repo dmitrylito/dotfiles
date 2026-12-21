@@ -3,7 +3,6 @@
 {{- $dlco1pod := "192.168.0.11" -}}
 {{- $dlco3 := "192.168.0.13" -}}
 {{- $dlco2 := "192.168.0.12" -}}
-{{- $dlco4 := "192.168.0.14" -}}
 {{- $omada := "192.168.0.2" -}}
 {
 	acme_dns cloudflare {env.CLOUDFLARE_API_TOKEN}
@@ -124,7 +123,7 @@
 	header X-Served-By {host}
 	@adguard host adguard.init.dlco.us
 	handle @adguard {
-		reverse_proxy {{ $dlco4 }}:80
+		reverse_proxy {{ $dlco3 }}:3008
 	}
 	@dlco1 host dlco1.init.dlco.us
 	handle @dlco1 {
