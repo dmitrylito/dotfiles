@@ -136,7 +136,7 @@ def validate_case(profile, work, hostname, staged, scratch, base_env, age):
     for unit in ("minecraft-save.service", "minecraft-save.timer", "timers.target.wants/minecraft-save.timer"):
         assert (f".config/systemd/user/{unit}" in state) == (profile == "server" and hostname == "DLCO-1"), f"{label}: {unit}"
     for owner, services in {
-        "DLCO-1": ("plex", "sonarr", "radarr", "qbittorrent", "gluetun", "minecraft", "minecraft-vanilla"),
+        "DLCO-1": ("plex", "sonarr", "radarr", "qbittorrent", "gluetun", "minecraft"),
         "DLCO-3": ("seerr", "prowlarr", "flaresolverr", "homepage", "audiobookshelf", "calibre-web", "shelfmark"),
     }.items():
         for service in services:

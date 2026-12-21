@@ -1,9 +1,8 @@
 [Unit]
 Description=Save the Minecraft world and player data
-After=minecraft-vanilla.service
 
 [Service]
 Type=oneshot
-ExecCondition=/usr/bin/systemctl --user is-active --quiet minecraft-vanilla.service
-ExecStart=/usr/bin/podman exec minecraft-vanilla rcon-cli save-all flush
+ExecCondition=/usr/bin/bash -c '[ "$(/usr/bin/docker inspect -f "{{.State.Running}}" minecraft-vanilla 2>/dev/null)" = "true" ]'
+ExecStart=/usr/bin/docker exec minecraft-vanilla rcon-cli save-all flush
 TimeoutStartSec=45s

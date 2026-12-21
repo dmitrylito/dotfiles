@@ -259,7 +259,7 @@ docker-appdata/caddy/
 .config/systemd/user/timers.target.wants/minecraft-save.timer
 {{ end }}
 {{ if ne .chezmoi.hostname "DLCO-1" }}
-{{ range list "plex" "sonarr" "radarr" "qbittorrent" "gluetun" "minecraft" "minecraft-vanilla" }}
+{{ range list "plex" "sonarr" "radarr" "qbittorrent" "gluetun" "minecraft" }}
 .config/containers/systemd/{{ . }}.container
 {{ end }}
 .config/containers/systemd/secrets/
