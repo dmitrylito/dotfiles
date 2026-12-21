@@ -49,14 +49,11 @@ Two networking domains — get this wrong and containers can't reach each other:
    - qbittorrent has `Requires=`/`After=gluetun.service` (no `network-online.target`).
    - If qbittorrent can't be reached, check gluetun first.
 
-`minecraft.container` is standalone with **no `[Install]` section** — it is
-intentionally not wired to `default.target` and won't start on boot. Start on
-demand: `systemctl --user start minecraft.service`.
-
-`minecraft-vanilla.container` is a separate vanilla server on DLCO-3 that starts on boot,
-with its world in `/data/docker-appdata/minecraft-vanilla`. Both units publish host port
-25565, which is fine only because they live on different hosts. `minecraft.dlco.us` is a
-DNS-only A record: the proxied `*.dlco.us` tunnel carries HTTP, not the Minecraft protocol.
+`minecraft-vanilla.container` starts on boot on DLCO-1. Its world is in
+`~/docker-appdata/minecraft-vanilla`. Omada forwards TCP 25565 to
+`192.168.0.11:25565` for the DNS-only record `minecraft.dlco.us`.
+The separate on-demand `minecraft.service` uses the same port. Keep it stopped
+while the vanilla server is running.
 
 ## Conventions & gotchas
 

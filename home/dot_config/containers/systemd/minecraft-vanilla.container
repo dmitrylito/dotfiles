@@ -1,7 +1,7 @@
 [Unit]
 Description=Minecraft vanilla server
 After=network-online.target
-RequiresMountsFor=/data
+RequiresMountsFor=/home/dmitrylito/docker-appdata/minecraft-vanilla
 
 [Container]
 Image=docker.io/itzg/minecraft-server:latest
@@ -24,7 +24,7 @@ HealthRetries=5
 HealthStartPeriod=300s
 
 PublishPort=25565:25565/tcp
-Volume=/data/docker-appdata/minecraft-vanilla:/data:Z
+Volume=/home/dmitrylito/docker-appdata/minecraft-vanilla:/data:Z
 
 [Install]
 WantedBy=default.target

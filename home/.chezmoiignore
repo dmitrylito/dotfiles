@@ -253,7 +253,7 @@ docker-appdata/caddy/
 {{ end }}
 
 {{ if ne .chezmoi.hostname "DLCO-1" }}
-{{ range list "plex" "sonarr" "radarr" "qbittorrent" "gluetun" "minecraft" }}
+{{ range list "plex" "sonarr" "radarr" "qbittorrent" "gluetun" "minecraft" "minecraft-vanilla" }}
 .config/containers/systemd/{{ . }}.container
 {{ end }}
 .config/containers/systemd/secrets/
@@ -261,7 +261,7 @@ docker-appdata/caddy/
 .config/systemd/user/media-podman-proxy.service
 {{ end }}
 {{ if ne .chezmoi.hostname "DLCO-3" }}
-{{ range list "seerr" "prowlarr" "flaresolverr" "homepage" "audiobookshelf" "calibre-web" "shelfmark" "matter-server" "minecraft-vanilla" }}
+{{ range list "seerr" "prowlarr" "flaresolverr" "homepage" "audiobookshelf" "calibre-web" "shelfmark" "matter-server" }}
 .config/containers/systemd/{{ . }}.container
 {{ end }}
 .config/containers/rootful/
