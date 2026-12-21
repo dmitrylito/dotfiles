@@ -114,6 +114,10 @@
 	handle @vsl {
 		reverse_proxy {{ $dlco3 }}:18100
 	}
+	@whisperx host whisperx.dlco.us
+	handle @whisperx {
+		reverse_proxy {{ $dlco1 }}:11438
+	}
 	handle {
 		abort
 	}
