@@ -6,6 +6,6 @@
         siteMonitor: https://uptime.init.dlco.us
         widget:
           type: uptimekuma
-          url: http://192.168.0.14:3001
+          url: http://192.168.0.13:3001
           slug: homelab
           fields: [up, down, uptime, incident]

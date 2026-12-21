@@ -8,12 +8,12 @@
 #     container <docker-container-name> <push-token>
 #     vm        <libvirt-domain-name>   <push-token>
 #   A token comes from the push monitor's URL in Kuma (…/api/push/<token>).
-# Env: KUMA_PUSH_BASE overrides the Kuma address (default http://192.168.0.14:3001).
+# Env: KUMA_PUSH_BASE overrides the Kuma address (default http://192.168.0.13:3001).
 
 set -uo pipefail
 
 readonly CHECKS="${XDG_CONFIG_HOME:-$HOME/.config}/kuma-heartbeat/checks"
-readonly BASE="${KUMA_PUSH_BASE:-http://192.168.0.14:3001}"
+readonly BASE="${KUMA_PUSH_BASE:-http://192.168.0.13:3001}"
 
 [[ -r "$CHECKS" ]] || { echo "no checks file at $CHECKS" >&2; exit 1; }
 
