@@ -1,6 +1,6 @@
 {{- $browser := "chromium.desktop" -}}
 {{- if lookPath "google-chrome-stable" }}{{ $browser = "google-chrome.desktop" }}{{ end -}}
-# Overrides only. Folders, PDFs, images and text use Omarchy's own defaults in
+# Overrides only. Folders, PDFs, media and text use Omarchy's own defaults in
 # /usr/share/applications/mimeapps.list.
 [Default Applications]
 text/html={{ $browser }}
@@ -8,21 +8,6 @@ x-scheme-handler/http={{ $browser }}
 x-scheme-handler/https={{ $browser }}
 x-scheme-handler/about={{ $browser }}
 x-scheme-handler/unknown={{ $browser }}
-video/mp4=mpv.desktop
-video/x-msvideo=mpv.desktop
-video/x-matroska=mpv.desktop
-video/x-flv=mpv.desktop
-video/x-ms-wmv=mpv.desktop
-video/mpeg=mpv.desktop
-video/ogg=mpv.desktop
-video/webm=mpv.desktop
-video/quicktime=mpv.desktop
-video/3gpp=mpv.desktop
-video/3gpp2=mpv.desktop
-video/x-ms-asf=mpv.desktop
-video/x-ogm+ogg=mpv.desktop
-video/x-theora+ogg=mpv.desktop
-application/ogg=mpv.desktop
 x-scheme-handler/claude-cli=claude-code-url-handler.desktop
 x-scheme-handler/claude=com.anthropic.Claude.desktop
 x-scheme-handler/codex=chatgpt.desktop
