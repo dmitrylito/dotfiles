@@ -15,6 +15,11 @@
 .config/nvim/plugin/after/transparency.lua
 .config/containers/systemd/scrypted.container
 .config/containers/systemd/minecraft-vanilla.container
+.config/containers/systemd/sonarr.container
+.config/containers/systemd/radarr.container
+.config/containers/systemd/prowlarr.container
+.config/containers/systemd/seerr.container
+.config/containers/systemd/flaresolverr.container
 .local/bin/claude-prune-agents
 .config/systemd/user/claude-prune-agents.service
 .config/systemd/user/claude-prune-agents.timer
