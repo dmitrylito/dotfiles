@@ -37,7 +37,8 @@ single-command setup flow.
 
 Server hosts are identical apart from CPU and role: DLCO-1 alone declares ZFS
 (`zfs-linux-lts`, `zfs-utils` in its added list turn on the archzfs stack),
-ollama and samba; DLCO-2 adds libvirt; DLCO-3 swaps in `amd-ucode` and drops
+dev imaging/geo libs and samba; DLCO-2 adds libvirt and drops the NVIDIA stack
+(its GPUs are VFIO-passed to `vspc`); DLCO-3 swaps in `amd-ucode` and drops
 the NVIDIA stack. Every server boots Limine into the linux-lts UKI
 (`scripts/server-limine.sh`, installed as `chezmoi-limine-sync`).
 
