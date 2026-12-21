@@ -60,6 +60,10 @@
 	handle @console {
 		reverse_proxy {{ $dlco1 }}:4200
 	}
+	@embeder host embeder.dlco.us
+	handle @embeder {
+		reverse_proxy {{ $dlco1 }}:11437
+	}
 	@fcbot host dialpad.dlco.us fcbot.dlco.us ops.dlco.us
 	handle @fcbot {
 		# The knowledge-base MCP is its own ASGI container (ops-mcp), not the gunicorn
@@ -90,6 +94,13 @@
 	handle @liveevents {
 		reverse_proxy {{ $dlco1 }}:8080
 	}
+	@llm host llm.dlco.us
+	handle @llm {
+		reverse_proxy {{ $dlco1 }}:11435 {
+			# Flush SSE chunks immediately so Cloudflare Tunnel never hits its 100s idle-read timeout.
+			flush_interval -1
+		}
+	}
 	@plex host plex.dlco.us
 	handle @plex {
 		reverse_proxy {{ $dlco1pod }}:32400
@@ -101,6 +112,10 @@
 	@radarr host radarr.dlco.us
 	handle @radarr {
 		reverse_proxy {{ $dlco1pod }}:7878
+	}
+	@ranker host ranker.dlco.us
+	handle @ranker {
+		reverse_proxy {{ $dlco1 }}:11436
 	}
 	@seerr host seerr.dlco.us
 	handle @seerr {
