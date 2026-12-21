@@ -185,7 +185,8 @@ ColumnLayout {
 
   readonly property var adapter: Bluetooth.defaultAdapter
   readonly property bool btOn: !!adapter && adapter.enabled
-  readonly property var btDevices: Bluetooth.devices ? Bluetooth.devices.values : []
+  readonly property bool btPanelActive: open && expanded === "bluetooth" && btOn
+  readonly property var btDevices: adapter && adapter.devices ? adapter.devices.values : []
   readonly property string btLabel: {
     if (!adapter) return "Unavailable"
     if (!btOn) return "Off"
@@ -198,20 +199,35 @@ ColumnLayout {
   }
   property var btRows: []
 
+  onBtPanelActiveChanged: {
+    btScan.running = btPanelActive
+    snapshotBluetooth()
+  }
+
+  Process {
+    id: btScan
+    command: ["bluetoothctl", "--timeout", "45", "scan", "on"]
+  }
+
   function snapshotBluetooth() {
     var rows = []
-    for (var i = 0; i < btDevices.length; i++) {
+    for (var i = 0; btOn && i < btDevices.length; i++) {
       var d = btDevices[i]
-      if (!d || !(d.paired || d.bonded || d.trusted)) continue
+      if (!d || !d.address) continue
+      var known = !!(d.paired || d.bonded || d.trusted)
+      var name = String(d.name || d.deviceName || "")
+      if (!d.connected && !known && (!name || /^[0-9a-f]{2}([:-][0-9a-f]{2}){5}$/i.test(name))) continue
       rows.push({
-        address: String(d.address || ""),
-        name: String(d.name || d.deviceName || d.address || ""),
+        address: String(d.address),
+        name: name || String(d.address),
         connected: !!d.connected,
+        known: known,
         battery: d.batteryAvailable ? Math.round(d.battery * 100) : -1
       })
     }
     rows.sort(function(a, b) {
       if (a.connected !== b.connected) return a.connected ? -1 : 1
+      if (a.known !== b.known) return a.known ? -1 : 1
       return a.name.localeCompare(b.name)
     })
     btRows = rows
@@ -225,8 +241,9 @@ ColumnLayout {
   }
 
   function activateBluetooth(row) {
-    if (!row.address) return
-    Quickshell.execDetached(["omarchy-bluetooth-device", row.connected ? "disconnect" : "connect", row.address])
+    if (!btPanelActive || !row.address) return
+    var action = row.connected ? "disconnect" : (row.known ? "connect" : "pair")
+    Quickshell.execDetached(["omarchy-bluetooth-device", action, row.address])
   }
 
   // --------------------------------------------------------- night light
@@ -482,6 +499,7 @@ ColumnLayout {
         }
         Text {
           Layout.fillWidth: true
+          textFormat: Text.PlainText
           text: tile.subtitle
           visible: text !== ""
           font.family: cc.fontFamily
@@ -533,6 +551,7 @@ ColumnLayout {
       }
       Text {
         Layout.fillWidth: true
+        textFormat: Text.PlainText
         text: lr.label
         font.family: cc.fontFamily
         font.pixelSize: Style.font.bodySmall
@@ -725,8 +744,8 @@ ColumnLayout {
     visible: cc.expanded === "bluetooth"
 
     ListRow {
-      visible: cc.btRows.length === 0
-      label: cc.btOn ? "No paired devices" : "Bluetooth is off"
+      label: !cc.adapter ? "No Bluetooth adapter" : (!cc.btOn ? "Bluetooth is off" : (btScan.running ? "Scanning for devices…" : "Scan again"))
+      onClicked: if (cc.btPanelActive && !btScan.running) btScan.running = true
     }
 
     Repeater {
@@ -735,7 +754,7 @@ ColumnLayout {
         required property var modelData
         glyph: modelData.connected ? "󰂱" : "󰂯"
         label: modelData.name
-        detail: (modelData.battery >= 0 ? modelData.battery + "% · " : "") + (modelData.connected ? "Disconnect" : "Connect")
+        detail: (modelData.battery >= 0 ? modelData.battery + "% · " : "") + (modelData.connected ? "Disconnect" : (modelData.known ? "Connect" : "Pair"))
         current: modelData.connected
         onClicked: cc.activateBluetooth(modelData)
       }
