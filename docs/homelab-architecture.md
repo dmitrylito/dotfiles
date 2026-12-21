@@ -32,7 +32,8 @@ moved to `DLCO-3` on 2026-12-21.
 
 - **VLANs (Omada Router `192.168.0.1`):**
   - `Default` (`192.168.0.1/24`, VLAN 1): primary LAN. DHCP hands out IPv4 DNS
-    `192.168.0.13` (DLCO-3 AdGuard Home) and IPv6 RDNSS
+    `192.168.0.13` (DLCO-3 AdGuard Home) and `192.168.0.12` (DLCO-2 secondary
+    AdGuard Home), plus IPv6 RDNSS
     `2603:6081:6500:d817:7a55:36ff:fe00:7e00` (DLCO-3 EUI-64 address on `eno1`).
   - `Vlad VM` (`192.168.2.1/24`, VLAN 2): isolated subnet (`dhcpns: auto`).
 - **Public ingress (`*.dlco.us`):** Cloudflare Tunnel `dlco` with active-active
@@ -77,7 +78,7 @@ moved to `DLCO-3` on 2026-12-21.
     (priority 50).
   - `adguard` (`~/docker-appdata/adguard/`): secondary **AdGuard Home**
     (`192.168.0.12:53`, `[::]:53`, Web UI `:3008`) + `adguardhome-sync` (syncs
-    from `DLCO-3` `192.168.0.13:3008`, enabled once `.env` credentials are set).
+    from `DLCO-3` `192.168.0.13:3008` every 15 min using `~/.config/secrets/adguard.env`).
     Requires firewalld `dns` service + `3008/tcp` for IPv6/host access.
 - **Host services:** `kuma-heartbeat.timer` (monitors `vspc`), Cockpit (`:9090`).
 
