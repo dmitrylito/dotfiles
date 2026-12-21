@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Claude Code status line: "<cwd> | 5h: N% | 7d: N%" on the left, model/effort/context
-# right-aligned. Reads the status JSON on stdin (see `claude` statusLine settings).
+# Claude Code / Antigravity CLI status line: "<cwd> | 5h: N% | 7d: N%" on the left,
+# model/effort/context right-aligned. Reads the status JSON on stdin.
 input=$(cat)
 
 model=$(echo "$input" | jq -r '.model.display_name // empty')
 # Drop the trailing context-window note, e.g. "Claude Opus 4.8 (1M context)" -> "Claude Opus 4.8"
 model="${model%% (*}"
-effort=$(echo "$input" | jq -r '.effort.level // empty')
+effort=$(echo "$input" | jq -r '.effort.level // .model.effort // empty')
 [ -n "$effort" ] && model="$model · $effort"
 ctx_used=$(echo "$input" | jq -r '.context_window.used_percentage // empty')
 [ -n "$ctx_used" ] && model="$model ($(printf '%.0f' "$ctx_used")%)"
@@ -15,6 +15,29 @@ five=$(echo "$input" | jq -r '.rate_limits.five_hour.used_percentage // empty')
 five_reset=$(echo "$input" | jq -r '.rate_limits.five_hour.resets_at // empty')
 week=$(echo "$input" | jq -r '.rate_limits.seven_day.used_percentage // empty')
 week_reset=$(echo "$input" | jq -r '.rate_limits.seven_day.resets_at // empty')
+
+# Antigravity CLI sends .quota.{gemini,3p}-{5h,weekly} with remaining_fraction (0..1)
+# and reset_time instead of Claude Code's .rate_limits.
+if [ -z "$five" ] && [ -z "$week" ]; then
+  bucket_prefix=$(echo "$input" | jq -r '
+    ((.model.id // "") + " " + (.model.display_name // "")) | ascii_downcase
+    | if test("claude|gpt|sonnet|opus|haiku") then "3p" else "gemini" end
+  ')
+  five=$(echo "$input" | jq -r --arg k "${bucket_prefix}-5h" '
+    .quota[$k] | select(. != null and .disabled != true and .remaining_fraction != null)
+    | (1 - .remaining_fraction) * 100
+  ')
+  five_reset=$(echo "$input" | jq -r --arg k "${bucket_prefix}-5h" '
+    .quota[$k] | select(. != null and .disabled != true) | .reset_time // empty
+  ')
+  week=$(echo "$input" | jq -r --arg k "${bucket_prefix}-weekly" '
+    .quota[$k] | select(. != null and .disabled != true and .remaining_fraction != null)
+    | (1 - .remaining_fraction) * 100
+  ')
+  week_reset=$(echo "$input" | jq -r --arg k "${bucket_prefix}-weekly" '
+    .quota[$k] | select(. != null and .disabled != true) | .reset_time // empty
+  ')
+fi
 
 cwd=$(echo "$input" | jq -r '.workspace.current_dir // .cwd // empty')
 [ -n "$cwd" ] && cwd="${cwd##*/}"
@@ -78,7 +101,7 @@ fi
 [ -z "$model" ] && [ -z "$cwd$five_short$week_short" ] && exit 0
 
 # Claude Code normally supplies COLUMNS; use 80 when the hook has no terminal.
-width="${COLUMNS:-80}"
+width="${COLUMNS:-$(echo "$input" | jq -r '.terminal_width // 80')}"
 # The status box is narrower than the terminal (border + padding). Padding out to the
 # full width makes the line word-wrap inside the box, and the wrapped tail — the model,
 # effort and context — is not displayed. Reserve enough columns that it never wraps.

@@ -85,6 +85,7 @@
 .config/systemd/user/moshi-hook.service.d/
 .config/systemd/user/moshi-transcript-repair.service
 .config/systemd/user/moshi-transcript-repair.timer
+.gemini/config/skills/moshi-visuals
 .config/systemd/user/rclone-gdrive.service
 .config/systemd/user/window-time.service
 .config/systemd/user/graphical-session.target.wants/autoframe.service

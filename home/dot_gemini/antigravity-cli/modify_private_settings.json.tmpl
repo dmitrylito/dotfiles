@@ -1,0 +1,31 @@
+#!/usr/bin/env python3
+# modify_private_settings.json — sets shared Antigravity CLI statusLine while preserving
+# runtime settings in ~/.gemini/antigravity-cli/settings.json.
+#
+# Usage: executed by chezmoi on `apply`; reads the current target on stdin and writes the
+#        merged JSON to stdout. Empty stdin on a fresh machine yields just the enforced block.
+#
+# Preconditions: python3. Shares ~/.claude/statusline-command.sh so Claude Code and agy
+# render the same layout.
+
+import json
+import sys
+
+HOME = "{{ .chezmoi.homeDir }}"
+STATUS_LINE = {
+    "type": "command",
+    "command": f"bash {HOME}/.claude/statusline-command.sh",
+    "enabled": True,
+    "stack_with_default": False,
+}
+
+raw = sys.stdin.read()
+try:
+    data = json.loads(raw) if raw.strip() else {}
+    if not isinstance(data, dict):
+        data = {}
+except json.JSONDecodeError:
+    data = {}
+
+data["statusLine"] = STATUS_LINE
+sys.stdout.write(json.dumps(data, indent=2, sort_keys=True, ensure_ascii=False) + "\n")
