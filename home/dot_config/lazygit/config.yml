@@ -7,6 +7,7 @@ git:
 # theme through ~/.local/bin/lazygit; every other profile uses it as is.
 gui:
   nerdFontsVersion: "3"
+  commitGraphStyle: classic
   showRandomTip: false
   showCommandLog: false
   theme:
