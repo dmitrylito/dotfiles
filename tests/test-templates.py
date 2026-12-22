@@ -117,17 +117,12 @@ def validate_case(profile, work, hostname, staged, scratch, base_env, age):
         assert ("voxtype record" in bindings) != apple, label
         bar = json.loads(state[".config/omarchy/shell.json"]["contents"])["bar"]["layout"]
         assert any(widget["id"] == "superwhisper.panel" for widget in bar["right"] + bar["tray"]) == apple, label
-        assert ("switch:on:Lid Switch" in bindings) != apple, label
+        assert "switch:on:Lid Switch" not in bindings, label
         assert ("scale = 1 })" in state[".config/hypr/chezmoi.lua"]["contents"]) != apple, label
         if not debug:
             for target in (".config/voxtype/config.toml", ".config/systemd/user/dotoold.service"):
                 assert (target in state) != apple, f"{label}: {target}"
             assert (".config/systemd/user/autoframe.service" in state) == (hostname in ("DLCO-Home", "fcoffice")), f"{label}: autoframe"
-        sleep_script = run(
-            command + ["execute-template"], env, home,
-            (staged / "home/.chezmoiscripts/run_onchange_after_executable_ensure-never-sleep.sh.tmpl").read_text(),
-        )
-        assert bool(sleep_script.strip()) == (not debug and not apple), f"{label}: never-sleep"
     assert (".config/systemd/user/cer-production-watch.service" in state) == (profile == "server" and hostname == "DLCO-3"), f"{label}: production service routing"
     assert (".config/secrets/github-mcp.env" in state) == (profile == "server"), label
     if profile == "server":

@@ -322,22 +322,6 @@ o.rebind("SUPER + M", "Show key bindings", "omarchy-menu-keybindings")
 {{- end }}
 o.bind("SUPER + CTRL + ALT + L", "Suspend", "systemctl suspend", { locked = true })
 
-{{ if ne .chezmoi.arch "arm64" -}}
--- This host never sleeps or locks (system/install-never-sleep.sh): closing the
--- lid only blanks the panel. Omarchy's lid-close bind is replaced because it
--- locks when no external monitor is connected; its lid-open bind still runs.
-hl.unbind("switch:on:Lid Switch")
-o.bind(
-	"switch:on:Lid Switch",
-	nil,
-	'omarchy-hyprland-monitor-clamshell; hyprctl dispatch \'hl.dsp.dpms({ action = "disable", monitor = "eDP-1" })\'',
-	{ locked = true }
-)
-o.bind("switch:off:Lid Switch", nil, hl.dsp.dpms({ action = "enable", monitor = "eDP-1" }), { locked = true })
-{{- else -}}
--- Apple Silicon sleeps normally, so Omarchy's lid binds stay.
-{{- end }}
-
 -- Dictation keys from before Alt + Space and Right Alt became the defaults.
 -- Remove these lines to give the keys back to applications.
 if o.dictation_installed and o.dictation_installed() then

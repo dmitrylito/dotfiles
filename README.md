@@ -91,6 +91,6 @@ See [docs/validation.md](docs/validation.md) for prerequisites and the
 - `packages/` & `playbook.yml` — OS/Homebrew package lists and Ansible reconciliation ([packages/README.md](packages/README.md))
 - `scripts/` — package reconciliation, Omarchy drift review (`update_package_lists.sh`), server bootstrap, Homepage sync
 - `secrets/` — whole-file age seeds (Codex baseline, Moshi pairing token, Chrome extension signing key)
-- `system/` — root-owned system drop-ins (never-sleep logind config, udev rules)
+- `system/` — root-owned system drop-ins (udev rules)
 - `tests/` — template and statusline validation suite
 - `docs/` — [homelab-architecture.md](docs/homelab-architecture.md), [server-bootstrap.md](docs/server-bootstrap.md), [validation.md](docs/validation.md), [codex-setup.md](docs/codex-setup.md), [media-host-split.md](docs/media-host-split.md)
