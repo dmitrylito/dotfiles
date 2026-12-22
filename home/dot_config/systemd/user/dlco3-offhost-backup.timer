@@ -1,0 +1,10 @@
+[Unit]
+Description=Nightly off-host pull of DLCO-3 Komodo and CER backups
+
+[Timer]
+OnCalendar=*-*-* 02:00:00
+RandomizedDelaySec=5m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

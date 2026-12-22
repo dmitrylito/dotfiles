@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Pulls critical DLCO-3 backups (Komodo Core DB snapshots and CER production
+# database dumps) onto DLCO-1's ZFS /data/backups/dlco3-critical/ directory.
+#
+# Usage: dlco3-offhost-backup
+# Preconditions: run on DLCO-1 as dmitrylito with non-interactive SSH access to
+# dlco-3 and docker group membership on dlco-3 (for reading root-owned /backups
+# inside komodo-core-1).
+set -euo pipefail
+
+umask 077
+
+DEST_ROOT="/data/backups/dlco3-critical"
+KOMODO_DIR="$DEST_ROOT/komodo"
+CER_DIR="$DEST_ROOT/cer-prod-dumps"
+STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+TMP_ARCHIVE="$KOMODO_DIR/.komodo-backups-${STAMP}.tar.gz.tmp"
+FINAL_ARCHIVE="$KOMODO_DIR/komodo-backups-${STAMP}.tar.gz"
+
+mkdir -p "$KOMODO_DIR" "$CER_DIR"
+
+trap 'rm -f "$TMP_ARCHIVE"' EXIT
+ssh -o BatchMode=yes -o ConnectTimeout=15 dlco-3 \
+  'docker exec komodo-core-1 tar -czf - -C /backups .' > "$TMP_ARCHIVE"
+tar -tzf "$TMP_ARCHIVE" >/dev/null
+mv "$TMP_ARCHIVE" "$FINAL_ARCHIVE"
+trap - EXIT
+
+ls -1t "$KOMODO_DIR"/komodo-backups-*.tar.gz 2>/dev/null | tail -n +15 | xargs -r rm -f
+
+rsync -az --delete -e "ssh -o BatchMode=yes -o ConnectTimeout=15" \
+  dlco-3:.local/state/cer-production/dumps/ "$CER_DIR/"

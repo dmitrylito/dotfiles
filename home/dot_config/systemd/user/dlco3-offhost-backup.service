@@ -1,0 +1,8 @@
+[Unit]
+Description=Pull critical DLCO-3 backups (Komodo DB + CER prod dumps) to DLCO-1 ZFS
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/dlco3-offhost-backup
+TimeoutStartSec=5min

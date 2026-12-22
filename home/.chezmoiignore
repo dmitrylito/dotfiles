@@ -260,6 +260,10 @@ docker-appdata/
 .config/systemd/user/minecraft-save.service
 .config/systemd/user/minecraft-save.timer
 .config/systemd/user/timers.target.wants/minecraft-save.timer
+.local/bin/dlco3-offhost-backup
+.config/systemd/user/dlco3-offhost-backup.service
+.config/systemd/user/dlco3-offhost-backup.timer
+.config/systemd/user/timers.target.wants/dlco3-offhost-backup.timer
 {{ end }}
 {{ if ne .chezmoi.hostname "DLCO-3" }}
 .chezmoiscripts/executable_sync-media-homepage.sh
