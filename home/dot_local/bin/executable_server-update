@@ -119,15 +119,17 @@ if ! setsid env -u DISPLAY -u SUDO_ASKPASS sudo -v </dev/null >/dev/null 2>&1; t
 fi
 
 keepalive_pid=""
-(
-  trap 'exit 0' TERM
-  while sleep 60; do
-    kill -0 $$ 2>/dev/null || exit 0
-    sudo -n /usr/bin/true 2>/dev/null || exit 0
-  done
-) &
-keepalive_pid=$!
-trap '[[ -z $keepalive_pid ]] || kill "$keepalive_pid" 2>/dev/null; (( used_password )) && sudo -k' EXIT
+if (( used_password )); then
+  (
+    trap 'exit 0' TERM
+    while sleep 60; do
+      kill -0 $$ 2>/dev/null || exit 0
+      sudo -n /usr/bin/true 2>/dev/null || exit 0
+    done
+  ) >/dev/null 2>&1 </dev/null &
+  keepalive_pid=$!
+  trap '[[ -z $keepalive_pid ]] || kill "$keepalive_pid" 2>/dev/null; sudo -k' EXIT
+fi
 
 status=0
 : >"$LOG"
