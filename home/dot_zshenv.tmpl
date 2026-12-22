@@ -160,7 +160,7 @@ if [[ -S "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/ssh-agent.socket" ]]; then
   export SSH_AUTH_SOCK="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/ssh-agent.socket"
 fi
 # Universal askpass fallback on DLCO-1 for non-TTY sudo/ssh-add across all CLIs
-# (agy, codex, ansible, scripts); cc-askpass overrides or is delegated to in Claude.
+# (claude, agy, codex, ansible, scripts).
 if [[ -x "$HOME/.local/bin/dlco-askpass" ]]; then
   export SUDO_ASKPASS="${SUDO_ASKPASS:-$HOME/.local/bin/dlco-askpass}"
   export SSH_ASKPASS="${SSH_ASKPASS:-$HOME/.local/bin/dlco-askpass}"

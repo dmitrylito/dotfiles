@@ -1235,7 +1235,7 @@ def cmd_auth(args: argparse.Namespace) -> int:
     askpass = Path.home() / ".local" / "bin" / "dlco-askpass"
     if not sys.stdin.isatty() or askpass.is_file():
         if askpass.is_file():
-            env.setdefault("SSH_ASKPASS", str(askpass))
+            env["SSH_ASKPASS"] = str(askpass)
             env["SSH_ASKPASS_REQUIRE"] = "force"
             env.setdefault("DISPLAY", ":0")
     rc = subprocess.run(

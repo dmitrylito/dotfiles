@@ -5,7 +5,13 @@
   and arguments joined by spaces. Run tools that already handle elevation directly.
 {{ else -}}
 - Avoid commands that trigger interactive `sudo` prompts unless asked.
-- When a command needs root, run plain `sudo <cmd>` (not `sudo -n`, not `pkexec`): the cc-askpass
-  plugin asks Dmitry for the password in a pane, here and for `ssh host sudo …`. The pane cannot
-  show in the mobile app or Remote Control from a phone; there, sudo fails and he runs it himself.
+{{ if eq .chezmoi.hostname "DLCO-1" -}}
+- When a command needs root here or on DLCO-2/3, run `fleet auth` first, then plain `sudo <cmd>`
+  or `ssh dlco-2 sudo <cmd>` (not `pkexec`). `fleet auth` pops a password prompt on the
+  desktop/laptop Dmitry is connected from and unlocks sudo on all three servers for 15 minutes.
+  From a phone the popup cannot show; there, he runs it himself. If sudo over ssh still asks for
+  a password, the shared connection is stale: `ssh -O exit <host>` and retry.
+{{ else -}}
+- When a command needs root and sudo asks for a password, give Dmitry the command to run himself.
+{{ end -}}
 {{ end -}}

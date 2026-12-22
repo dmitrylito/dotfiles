@@ -120,7 +120,6 @@ BASELINE = {
     "awaySummaryEnabled": False,
     "effortLevel": "high",
     "enabledPlugins": {
-        "cc-askpass@cc-askpass": True,
         "claude-code-setup@claude-plugins-official": True,
         "claude-md-management@claude-plugins-official": True,
         "code-simplifier@claude-plugins-official": True,
@@ -144,7 +143,6 @@ BASELINE = {
         "claude-opus-5": {"effortLevel": "medium"},
     },
     "extraKnownMarketplaces": {
-        "cc-askpass": {"source": {"repo": "GoneTone/cc-askpass", "source": "github"}},
         "lsp-marketplace": {
             "source": {"path": HOME + "/lsp-marketplace", "source": "directory"}
         }
@@ -278,9 +276,9 @@ DISABLED_PLUGINS = (
     # Removed 2026-11-16: auto memory replaces it; its summarizer left an empty
     # ~/.claude/projects/-tmp-remember-summarizer-cwd-* dir per run.
     "remember@claude-plugins-official",
-{{- if eq (.profile | lower) "omarchy" }}
-    # Agents elevate with pkexec through Omarchy's Polkit dialog here (agent-privilege.md).
+    # Removed 2026-12-22: `fleet auth` on DLCO-1 and pkexec on Omarchy replace it (agent-privilege.md).
     "cc-askpass@cc-askpass",
+{{- if eq (.profile | lower) "omarchy" }}
     "claude-code-setup@claude-plugins-official",
     "claude-md-management@claude-plugins-official",
     "code-simplifier@claude-plugins-official",

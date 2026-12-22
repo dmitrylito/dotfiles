@@ -1,10 +1,8 @@
 #!/usr/bin/env bash
 # dlco-askpass — Universal SUDO_ASKPASS / SSH_ASKPASS helper on DLCO-1.
 #
-# Routes password prompts to:
-#   1. cc-askpass inline pane when running inside Claude Code ($CC_ASKPASS_DIR active)
-#   2. Native masked password popup on the connected desktop/laptop ($SSH_CLIENT_HOST
-#      from ~/.local/state/ssh-client.env): Wayland zenity on Omarchy/Linux, osascript on macOS
+# Shows a native masked password popup on the connected desktop/laptop ($SSH_CLIENT_HOST
+# from ~/.local/state/ssh-client.env): Wayland zenity on Omarchy/Linux, osascript on macOS.
 #
 # Usage:
 #   SUDO_ASKPASS=~/.local/bin/dlco-askpass DISPLAY=:0 sudo -A <cmd>
@@ -17,14 +15,6 @@
 set -euo pipefail
 
 prompt="${1:-Password required}"
-
-# Inside Claude Code, delegate to cc-askpass if its listener is alive.
-if [[ -n "${CC_ASKPASS_DIR:-}" && -d "${CC_ASKPASS_DIR}" ]]; then
-  cc_bin=$(find "$HOME/.claude/plugins/cache/cc-askpass" -maxdepth 4 -type f -name askpass 2>/dev/null | head -n 1 || true)
-  if [[ -n "$cc_bin" && -x "$cc_bin" ]]; then
-    exec "$cc_bin" "$prompt"
-  fi
-fi
 
 state_file="${XDG_STATE_HOME:-$HOME/.local/state}/ssh-client.env"
 client_host="${SSH_CLIENT_HOST:-}"
