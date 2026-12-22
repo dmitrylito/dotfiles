@@ -20,9 +20,8 @@ local LONE = 0.75
 
 local patches = {
 	{ 'hl.exec_cmd("omarchy-agent --pick",', 'hl.exec_cmd("herdr-app",' },
-	-- The top half holds two windows; a third needs the bottom half too.
-	{ "local share = 0.5", "local share = 0.5\nlocal share_for = ..." },
-	{ "local tall = math.floor(height * share)", "local tall = math.floor(height * (share_for and share_for(share) or share))" },
+	-- Two or more windows use the full monitor height instead of the top half.
+	{ "local share = 0.5", "local share = 1" },
 	{ "    no_border = true,", '    no_border = false,\n    layout = "lua:qconsole-quarters",' },
 	-- cover() only sets side and bottom gaps; a centered panel needs the top one too.
 	{ "local beside, below = nil, nil", "local beside, below, above = nil, nil, nil" },
@@ -63,12 +62,8 @@ local function tiled_on_console()
 	return count
 end
 
-local function share_for(share)
-	return tiled_on_console() > 2 and 1 or share
-end
-
--- 1: whole console. 2: left | right. 3 and 4: quarters, filled top left, top
--- right, bottom left, bottom right; the console is then the full monitor height.
+-- 1: whole console. 2: full-height left | right. 3 and 4: quarters, filled top
+-- left, top right, bottom left, bottom right.
 local function quarters(ctx, n)
 	local left, right = ctx:split(ctx.area, "left", 0.5), ctx:split(ctx.area, "right", 0.5)
 	if n == 1 then
@@ -135,7 +130,7 @@ for _, patch in ipairs(patches) do
 	end
 end
 
-assert(load(source, "@" .. upstream))(share_for)
+assert(load(source, "@" .. upstream))()
 
 -- Omarchy's console still works unpatched, just at its own size, so report the
 -- drift instead of failing the whole config.
