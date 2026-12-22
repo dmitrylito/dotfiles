@@ -28,6 +28,7 @@ BEGIN {
     cat["chat"] = "Work"; cat["cer"] = "Personal"; cat["cer-staging"] = "Personal"; cat["vsl"] = "Personal"
     cat["backend"] = "Work"; cat["console"] = "Work"
     cat["fcbot"] = "Work"; cat["liveevents"] = "Work"
+    cat["platform-db"] = "Work"; cat["whisperx"] = "Work"; cat["llm"] = "Work"; cat["embeder"] = "Work"; cat["ranker"] = "Work"
     skip["home"] = 1; skip["sonarr"] = 1; skip["radarr"] = 1; skip["prowlarr"] = 1; skip["torrent"] = 1; skip["kuma"] = 1; skip["komodo-hook"] = 1
     icons["audiobooks"] = "audiobookshelf.png"; icons["books"] = "shelfmark.png"; icons["calibre"] = "calibre-web.png"
     icons["plex"] = "plex.png"; icons["seerr"] = "overseerr.png"; icons["vsl"] = "supabase.png"
