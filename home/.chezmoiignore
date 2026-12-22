@@ -243,8 +243,8 @@ docker-appdata/
 {{ end }}
 
 {{ if eq $profile "server" }}
-# The native installer owns this pointer; the mise shim breaks fresh servers.
-.codex/packages/standalone/current
+# The native installer owns this tree; the mise shim breaks fresh servers.
+.codex/packages/
 {{ end }}
 
 {{ if or (ne $profile "server") (ne .chezmoi.hostname "DLCO-1") }}
