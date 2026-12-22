@@ -124,6 +124,13 @@
 .config/systemd/user/graphical-session.target.wants/autoframe.service
 {{ end }}
 
+{{ if and (eq $profile "omarchy") (eq .chezmoi.hostname "DLCO-TP") }}
+# Low-power ThinkPad L13 uses Superwhisper, so Voxtype and dotoold stay off.
+.config/voxtype/
+.config/systemd/user/dotoold.service
+.config/systemd/user/graphical-session.target.wants/dotoold.service
+{{ end }}
+
 {{ if not (has .chezmoi.hostname (list "DLCO-Home" "fcoffice")) }}
 # Only these hosts get /dev/video10 (ensure-autoframe-v4l2); elsewhere the unit restarts forever.
 .local/bin/autoframe

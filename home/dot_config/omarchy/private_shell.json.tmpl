@@ -221,7 +221,7 @@
 {{ else -}}
 {
   "bar": {
-    "background": "glassy",
+    "background": {{ if eq .chezmoi.hostname "DLCO-TP" }}"opaque"{{ else }}"glassy"{{ end }},
     "centerAnchor": "omarchy.clock",
     "layout": {
       "center": [

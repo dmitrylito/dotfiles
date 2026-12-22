@@ -4,7 +4,7 @@ hl.config({
 		gaps_out = 6,
 		border_size = 6,
 		layout = "dwindle",
-		allow_tearing = true,
+		allow_tearing = {{ if eq .chezmoi.hostname "DLCO-TP" }}false{{ else }}true{{ end }},
 		snap = {
 			enabled = true,
 			respect_gaps = true,

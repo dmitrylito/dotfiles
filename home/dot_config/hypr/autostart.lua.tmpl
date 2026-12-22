@@ -1,6 +1,8 @@
 -- hyprsunset is not autostarted: the identity profile in hyprsunset.conf already
 -- cancels its default tint, and toggling nightlight starts it on demand.
+{{- if ne .chezmoi.hostname "DLCO-TP" }}
 o.launch_on_start("solaar --window=hide")
 o.exec_on_start("/usr/bin/kdeconnectd")
 o.exec_on_start("/usr/bin/kdeconnect-indicator")
+{{- end }}
 o.exec_on_start("hyprctl dispatch 'hl.dsp.focus({ workspace = 1 })'")

@@ -113,15 +113,20 @@ def validate_case(profile, work, hostname, staged, scratch, base_env, age):
     assert (".config/hypr/hyprland.lua" in state) == (profile == "omarchy"), label
     if profile == "omarchy":
         apple = hostname == APPLE_OMARCHY
+        thinkpad = hostname == "DLCO-TP"
         bindings = state[".config/hypr/bindings.lua"]["contents"]
         assert ("voxtype record" in bindings) != apple, label
-        bar = json.loads(state[".config/omarchy/shell.json"]["contents"])["bar"]["layout"]
+        shell = json.loads(state[".config/omarchy/shell.json"]["contents"])
+        bar = shell["bar"]["layout"]
         assert any(widget["id"] == "superwhisper.panel" for widget in bar["right"] + bar["tray"]) == apple, label
+        assert (shell["bar"]["background"] == "opaque") == thinkpad, label
         assert "switch:on:Lid Switch" not in bindings, label
+        assert ("allow_tearing = false" in state[".config/hypr/looknfeel.lua"]["contents"]) == thinkpad, label
+        assert ("solaar" in state[".config/hypr/autostart.lua"]["contents"]) != thinkpad, label
         assert ("scale = 1 })" in state[".config/hypr/chezmoi.lua"]["contents"]) != apple, label
         if not debug:
             for target in (".config/voxtype/config.toml", ".config/systemd/user/dotoold.service"):
-                assert (target in state) != apple, f"{label}: {target}"
+                assert (target in state) == (not apple and not thinkpad), f"{label}: {target}"
             assert (".config/systemd/user/autoframe.service" in state) == (hostname in ("DLCO-Home", "fcoffice")), f"{label}: autoframe"
     assert (".config/systemd/user/cer-production-watch.service" in state) == (profile == "server" and hostname == "DLCO-3"), f"{label}: production service routing"
     assert (".config/secrets/github-mcp.env" in state) == (profile == "server"), label
@@ -214,7 +219,7 @@ def main():
         upstream = Path(env["OMARCHY_PATH"]) / "config/hypr/hyprland.lua"
         upstream.parent.mkdir(parents=True)
         shutil.copyfile(FIXTURES / "hyprland.lua", upstream)
-        for profile, hostname in (("omarchy", "validation-host"), ("debug", "validation-host"), ("server", "validation-host"), ("mac", "validation-host"), ("omarchy", "fcoffice"), ("omarchy", APPLE_OMARCHY), ("server", "DLCO-1"), ("server", "DLCO-2"), ("server", "DLCO-3")):
+        for profile, hostname in (("omarchy", "validation-host"), ("debug", "validation-host"), ("server", "validation-host"), ("mac", "validation-host"), ("omarchy", "fcoffice"), ("omarchy", APPLE_OMARCHY), ("omarchy", "DLCO-TP"), ("server", "DLCO-1"), ("server", "DLCO-2"), ("server", "DLCO-3")):
             for work in (False, True):
                 validate_case(profile, work, hostname, staged, scratch, env, age)
         if args.installed_omarchy:
@@ -222,7 +227,7 @@ def main():
             contents = run([sys.executable, str(staged / "home/dot_config/hypr/modify_hyprland.lua")], env | {"OMARCHY_PATH": str(installed)}, home, "")
             check_syntax("hyprland.lua", contents, env, home)
             print(f"installed Omarchy entrypoint validated: {installed}")
-    print("all 18 fixture-based profile/role/host combinations passed")
+    print("all 20 fixture-based profile/role/host combinations passed")
 
 
 if __name__ == "__main__":
