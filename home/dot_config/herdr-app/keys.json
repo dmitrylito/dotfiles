@@ -80,6 +80,14 @@
       }
     },
     "alt-shift-c": "mod.open:nvim-claude",
+    "alt-g": {
+      "command": "tab.new",
+      "args": {
+        "argv": [
+          "agy"
+        ]
+      }
+    },
     "alt-r": "tab.rename"
   },
   "terminal": {
