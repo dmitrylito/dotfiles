@@ -4,6 +4,7 @@
 Usage:
   fleet          (launches TUI on interactive TTY)
   fleet tui
+  fleet auth [status|lock] [--ttl 15m]
   fleet status [--json]
   fleet validate
   fleet deploy [--dry-run] [--no-wait]
@@ -1040,8 +1041,7 @@ def cmd_vm(args: argparse.Namespace) -> int:
         )
         return 2
 
-    # Mutating actions go through plain `ssh dlco-2 sudo` so cc-askpass prompts Dmitry.
-    remote_args = ["sudo", "virsh", "-c", "qemu:///system", action]
+    remote_args = ["virsh", "-c", "qemu:///system", action]
     if action == "autostart" and args.disable:
         remote_args.append("--disable")
     remote_args.append(vm_name)
@@ -1193,6 +1193,60 @@ def cmd_update(args: argparse.Namespace) -> int:
     os.execv(exe, cmd)
 
 
+def cmd_auth(args: argparse.Namespace) -> int:
+    key = Path.home() / ".ssh" / "id_sudo_ed25519"
+    runtime_dir = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    sock = Path(runtime_dir) / "ssh-agent.socket"
+    env = os.environ.copy()
+    if sock.is_socket():
+        env["SSH_AUTH_SOCK"] = str(sock)
+    elif not env.get("SSH_AUTH_SOCK"):
+        print(red(f"No ssh-agent socket at {sock}. Enable ssh-agent.socket first."), file=sys.stderr)
+        return 1
+
+    def _is_loaded() -> bool:
+        p = subprocess.run(["ssh-add", "-l"], capture_output=True, text=True, env=env, check=False)
+        return p.returncode == 0 and "dlco-sudo" in p.stdout
+
+    action = args.action
+    if action == "status":
+        if _is_loaded():
+            print(green("Fleet sudo auth: UNLOCKED (dlco-sudo key loaded in ssh-agent)"))
+            return 0
+        print(yellow("Fleet sudo auth: LOCKED"))
+        return 1
+
+    if action == "lock":
+        if not _is_loaded():
+            print("Fleet sudo auth already locked.")
+            return 0
+        rc = subprocess.run(["ssh-add", "-d", str(key)], env=env, check=False).returncode
+        if rc == 0:
+            print(green("Fleet sudo auth locked across all nodes."))
+        return rc
+
+    if _is_loaded():
+        return 0
+
+    if not key.is_file():
+        print(red(f"Missing sudo key: {key}"), file=sys.stderr)
+        return 1
+
+    askpass = Path.home() / ".local" / "bin" / "dlco-askpass"
+    if not sys.stdin.isatty() or askpass.is_file():
+        if askpass.is_file():
+            env.setdefault("SSH_ASKPASS", str(askpass))
+            env["SSH_ASKPASS_REQUIRE"] = "force"
+            env.setdefault("DISPLAY", ":0")
+    rc = subprocess.run(
+        ["ssh-add", "-t", args.ttl, str(key)],
+        stdin=subprocess.DEVNULL if env.get("SSH_ASKPASS_REQUIRE") == "force" else None,
+        env=env,
+        check=False,
+    ).returncode
+    return rc
+
+
 def cmd_tui(_args: argparse.Namespace) -> int:
     tui_script = Path.home() / ".local" / "libexec" / "fleet-tui.py"
     if not tui_script.is_file():
@@ -1257,6 +1311,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_tui = sub.add_parser("tui", help="Launch interactive fleet TUI")
     p_tui.set_defaults(func=cmd_tui)
+
+    p_auth = sub.add_parser("auth", help="Ensure, inspect, or lock 15-minute cross-node sudo auth")
+    p_auth.add_argument("action", nargs="?", default="ensure", choices=("ensure", "status", "lock"))
+    p_auth.add_argument("--ttl", default="15m", help="Agent key lifetime (default: 15m)")
+    p_auth.set_defaults(func=cmd_auth)
 
     return parser
 

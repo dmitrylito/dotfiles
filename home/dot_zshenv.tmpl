@@ -154,6 +154,11 @@ for _gcloud_root in "$HOME/.local/share/mise/installs/gcloud/latest" \
 done
 unset _gcloud_root
 {{- if and (eq (.profile | lower) "server") (eq .chezmoi.hostname "DLCO-1") }}
+# Shared user ssh-agent socket so 15-minute pam_ssh_agent_auth sudo auth spans
+# every CLI (agy, codex, claude, ansible, fleet) and terminal on DLCO-1.
+if [[ -S "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/ssh-agent.socket" ]]; then
+  export SSH_AUTH_SOCK="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/ssh-agent.socket"
+fi
 # Universal askpass fallback on DLCO-1 for non-TTY sudo/ssh-add across all CLIs
 # (agy, codex, ansible, scripts); cc-askpass overrides or is delegated to in Claude.
 if [[ -x "$HOME/.local/bin/dlco-askpass" ]]; then
