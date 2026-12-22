@@ -257,13 +257,18 @@ docker-appdata/
 
 {{ if or (ne $profile "server") (ne .chezmoi.hostname "DLCO-1") }}
 .config/secrets/gluetun.env
+.config/secrets/komodo.env
 .config/systemd/user/minecraft-save.service
 .config/systemd/user/minecraft-save.timer
 .config/systemd/user/timers.target.wants/minecraft-save.timer
 .local/bin/dlco3-offhost-backup
+.local/bin/fleet
 .config/systemd/user/dlco3-offhost-backup.service
 .config/systemd/user/dlco3-offhost-backup.timer
 .config/systemd/user/timers.target.wants/dlco3-offhost-backup.timer
+.agents/skills/dlco-fleet/
+.claude/skills/dlco-fleet
+.gemini/config/skills/dlco-fleet
 {{ end }}
 {{ if ne .chezmoi.hostname "DLCO-3" }}
 .chezmoiscripts/executable_sync-media-homepage.sh

@@ -73,6 +73,24 @@ across all nodes 2026-12-21.
   host `.env` files stay in chezmoi's `.secrets.yaml.age`, rendered to
   `~/.config/secrets/*.env`.
 
+### Fleet control portal (`DLCO-1`)
+
+`DLCO-1` acts as the single operator workstation for managing the 3-node fleet:
+
+- **`fleet` CLI (`~/.local/bin/fleet`):** unified interface for fleet status,
+  pre-deploy validation, Komodo deploys, chezmoi sync, cross-host logs, `vspc`
+  VM control, bounded diagnostics, and coordinated Arch updates.
+- **Docker contexts (`dlco-2`, `dlco-3`):** SSH-backed remote contexts for
+  inspecting containers and `dlco-swarm` services directly from `DLCO-1`.
+- **Komodo API:** authenticated via `~/.config/secrets/komodo.env` (rendered
+  from `.secrets.yaml.age` on `DLCO-1` only).
+- **Push-mode Ansible:** host OS, `/etc`, `firewalld`, and rolling reboot
+  playbooks live in `~/Projects/dlco-infra/ansible/` and run from `DLCO-1`
+  (preview with `--check --diff` first).
+- **`dlco-fleet` skill:** `~/.agents/skills/dlco-fleet/SKILL.md` (linked into
+  Claude and Gemini skill dirs on `DLCO-1`) captures the 4-plane routing table
+  and fleet safety invariants.
+
 ## Service placement
 
 ### DLCO-1 (`192.168.0.11`)

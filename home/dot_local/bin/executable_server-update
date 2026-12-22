@@ -6,8 +6,8 @@
 # Usage:
 #   server-update            update this host and offer a reboot if the kernel changed
 #   server-update -y         no prompts: remove orphans, report (don't do) a needed reboot
-#   server-update --all [-y] run on $SERVER_UPDATE_HOSTS (default: dlco-1 dlco-2) then this
-#                            host last so a local reboot can't cut the loop short
+#   server-update --all [-y] run on $SERVER_UPDATE_HOSTS (default: dlco-1 dlco-2 dlco-3
+#                            minus this host) then this host last so a local reboot won't cut it short
 #
 # The sudo password is read once and fed to each host's sudo over the ssh channel (stdin,
 # never the command line), so --all asks once for the whole run; it assumes the same
@@ -61,7 +61,18 @@ if (( all )); then
   (( unattended )) && flags+=(-y)
   failed=()
   reboot_needed=()
-  for host in ${SERVER_UPDATE_HOSTS:-dlco-1 dlco-2}; do
+  local_host_lc=$(hostname -s)
+  local_host_lc=${local_host_lc,,}
+  if [[ -n ${SERVER_UPDATE_HOSTS:-} ]]; then
+    read -ra remote_hosts <<<"$SERVER_UPDATE_HOSTS"
+  else
+    remote_hosts=()
+    for candidate in dlco-1 dlco-2 dlco-3; do
+      [[ ${candidate,,} == "$local_host_lc" ]] && continue
+      remote_hosts+=("$candidate")
+    done
+  fi
+  for host in "${remote_hosts[@]}"; do
     green "== $host"
     printf '%s\n' "$pw" | ssh "$host" "command -v server-update >/dev/null || chezmoi-autoupdate --sync; server-update ${flags[*]}"
     case $? in

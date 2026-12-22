@@ -1,0 +1,1254 @@
+#!/usr/bin/env python3
+"""fleet — Unified portal CLI for the DLCO 3-node homelab fleet (dlco-1, dlco-2, dlco-3).
+
+Usage:
+  fleet status [--json]
+  fleet validate
+  fleet deploy [--dry-run] [--no-wait]
+  fleet sync
+  fleet logs <container-or-stack> [--host dlco-1|dlco-2|dlco-3] [--tail 100] [--follow]
+  fleet vm <status|start|shutdown|reboot|autostart> [name=vspc] [--disable]
+  fleet run [--timeout 60] <target> -- <cmd...>
+  fleet update [-y]
+
+Preconditions:
+  - Tailscale / SSH connectivity to dlco-2 and dlco-3 (run locally on dlco-1)
+  - Docker contexts configured: default (local dlco-1), dlco-2, dlco-3
+  - Komodo API credentials at ~/.config/secrets/komodo.env (or $KOMODO_ENV_FILE)
+    defining KOMODO_URL, KOMODO_API_KEY, KOMODO_API_SECRET
+  - Local repos at ~/Projects/dlco-infra and ~/.local/share/chezmoi
+"""
+
+from __future__ import annotations
+
+import argparse
+from concurrent.futures import ThreadPoolExecutor, as_completed
+import json
+import os
+from pathlib import Path
+import re
+import shlex
+import shutil
+import signal
+import subprocess
+import sys
+import threading
+import time
+import urllib.error
+import urllib.request
+from typing import Any
+
+NODES: dict[str, dict[str, Any]] = {
+    "dlco-1": {"ip": "192.168.0.11", "local": True, "docker_context": None},
+    "dlco-2": {"ip": "192.168.0.12", "local": False, "docker_context": "dlco-2"},
+    "dlco-3": {"ip": "192.168.0.13", "local": False, "docker_context": "dlco-3"},
+}
+NODE_ORDER = ("dlco-1", "dlco-2", "dlco-3")
+
+DLCO_INFRA_DIR = Path.home() / "Projects" / "dlco-infra"
+CHEZMOI_DIR = Path.home() / ".local" / "share" / "chezmoi"
+DEFAULT_KOMODO_ENV = Path.home() / ".config" / "secrets" / "komodo.env"
+KOMODO_DEPLOY_PROCEDURE = "deploy-dlco-infra"
+
+SSH_BATCH_OPTS = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=5"]
+VM_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+DEFAULT_RUN_TIMEOUT = 60.0
+
+USE_COLOR = sys.stdout.isatty()
+
+
+def _c(code: str, text: str) -> str:
+    return f"\033[{code}m{text}\033[0m" if USE_COLOR else text
+
+
+def green(text: str) -> str:
+    return _c("32", text)
+
+
+def yellow(text: str) -> str:
+    return _c("33", text)
+
+
+def red(text: str) -> str:
+    return _c("31", text)
+
+
+def bold(text: str) -> str:
+    return _c("1", text)
+
+
+def dim(text: str) -> str:
+    return _c("2", text)
+
+
+def docker_base_cmd(host: str) -> list[str]:
+    ctx = NODES[host]["docker_context"]
+    return ["docker", "--context", ctx] if ctx else ["docker"]
+
+
+def run_capture(
+    cmd: list[str],
+    *,
+    cwd: Path | None = None,
+    timeout: float = 15.0,
+) -> subprocess.CompletedProcess[str]:
+    try:
+        return subprocess.run(
+            cmd,
+            cwd=cwd,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        return subprocess.CompletedProcess(cmd, 124, "", f"timed out after {timeout}s")
+    except FileNotFoundError as exc:
+        return subprocess.CompletedProcess(cmd, 127, "", str(exc))
+
+
+def format_duration(seconds: float) -> str:
+    secs = max(0, int(seconds))
+    days, rem = divmod(secs, 86400)
+    hours, rem = divmod(rem, 3600)
+    mins, _ = divmod(rem, 60)
+    if days:
+        return f"{days}d {hours}h {mins}m"
+    if hours:
+        return f"{hours}h {mins}m"
+    return f"{mins}m"
+
+
+def load_env_file(path: Path) -> dict[str, str]:
+    values: dict[str, str] = {}
+    for raw_line in path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("export "):
+            line = line[7:].strip()
+        if "=" not in line:
+            continue
+        key, val = line.split("=", 1)
+        key = key.strip()
+        val = val.strip()
+        if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
+            val = val[1:-1]
+        values[key] = val
+    return values
+
+
+class KomodoError(RuntimeError):
+    pass
+
+
+class KomodoClient:
+    def __init__(self, url: str, api_key: str, api_secret: str, timeout: float = 8.0) -> None:
+        self.url = url.rstrip("/")
+        self.api_key = api_key
+        self.api_secret = api_secret
+        self.timeout = timeout
+
+    @classmethod
+    def from_env_file(cls, path: Path | None = None) -> tuple[KomodoClient | None, str | None]:
+        env_path = path or Path(os.environ.get("KOMODO_ENV_FILE", str(DEFAULT_KOMODO_ENV))).expanduser()
+        if not env_path.is_file():
+            return None, f"Komodo credentials not found at {env_path}"
+        try:
+            env = load_env_file(env_path)
+        except OSError as exc:
+            return None, f"Unable to read {env_path}: {exc}"
+        url = env.get("KOMODO_URL", "http://192.168.0.13:9120")
+        key = env.get("KOMODO_API_KEY", "")
+        secret = env.get("KOMODO_API_SECRET", "")
+        if not key or not secret:
+            return None, f"KOMODO_API_KEY / KOMODO_API_SECRET missing in {env_path}"
+        return cls(url, key, secret), None
+
+    def _post(self, endpoint: str, payload: dict[str, Any]) -> Any:
+        data = json.dumps(payload).encode("utf-8")
+        req = urllib.request.Request(
+            f"{self.url}{endpoint}",
+            data=data,
+            method="POST",
+            headers={
+                "Content-Type": "application/json",
+                "X-Api-Key": self.api_key,
+                "X-Api-Secret": self.api_secret,
+            },
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                raw = resp.read().decode("utf-8")
+                return json.loads(raw) if raw else {}
+        except urllib.error.HTTPError as exc:
+            body = exc.read().decode("utf-8", errors="replace")
+            try:
+                err_obj = json.loads(body)
+                msg = err_obj.get("error") or body
+            except json.JSONDecodeError:
+                msg = body
+            raise KomodoError(f"HTTP {exc.code}: {msg}") from exc
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            raise KomodoError(str(exc)) from exc
+
+    def read(self, op: str, params: dict[str, Any] | None = None) -> Any:
+        return self._post("/read", {"type": op, "params": params or {}})
+
+    def execute(self, op: str, params: dict[str, Any] | None = None) -> Any:
+        return self._post("/execute", {"type": op, "params": params or {}})
+
+
+NODE_PROBE_SCRIPT = r"""
+import json, os, pathlib, shutil, socket, subprocess
+
+def cmd_out(argv):
+    try:
+        r = subprocess.run(argv, capture_output=True, text=True, timeout=5, check=False)
+        return r.returncode, r.stdout.strip()
+    except Exception:
+        return 1, ""
+
+uptime_s = None
+try:
+    uptime_s = float(pathlib.Path("/proc/uptime").read_text().split()[0])
+except Exception:
+    pass
+
+load = [round(x, 2) for x in os.getloadavg()]
+running_kernel = os.uname().release
+modules_root = pathlib.Path("/usr/lib/modules")
+installed_kernels = []
+if modules_root.is_dir():
+    for entry in sorted(modules_root.iterdir()):
+        if (entry / "modules.builtin").is_file():
+            installed_kernels.append(entry.name)
+reboot_needed = bool(installed_kernels) and (running_kernel not in installed_kernels)
+
+du = shutil.disk_usage("/")
+root_pct = round((du.used / du.total) * 100, 1) if du.total else 0.0
+
+def failed_units(user=False):
+    argv = ["systemctl"] + (["--user"] if user else []) + ["--failed", "--no-legend", "--plain"]
+    rc, out = cmd_out(argv)
+    if rc != 0 or not out:
+        return []
+    return [line.split()[0] for line in out.splitlines() if line.strip()]
+
+zfs = None
+if shutil.which("zpool"):
+    pools = []
+    rc, out = cmd_out(["zpool", "list", "-H", "-o", "name,health,cap"])
+    if rc == 0 and out:
+        for line in out.splitlines():
+            parts = line.split("\t")
+            if len(parts) >= 3:
+                pools.append({"name": parts[0], "health": parts[1], "cap": parts[2]})
+    rc_x, out_x = cmd_out(["zpool", "status", "-x"])
+    all_healthy = out_x == "all pools are healthy"
+    has_data_errors = False
+    if not all_healthy and out_x:
+        for line in out_x.splitlines():
+            s = line.strip()
+            if s.startswith("errors:") and "No known data errors" not in s:
+                has_data_errors = True
+    zfs = {
+        "pools": pools,
+        "all_healthy": all_healthy,
+        "has_data_errors": has_data_errors,
+        "status_x": out_x,
+    }
+
+cz_dir = pathlib.Path.home() / ".local" / "share" / "chezmoi"
+cz_sha = None
+if (cz_dir / ".git").exists():
+    rc, out = cmd_out(["git", "-C", str(cz_dir), "rev-parse", "--short", "HEAD"])
+    if rc == 0:
+        cz_sha = out
+
+print(json.dumps({
+    "hostname": socket.gethostname(),
+    "uptime_seconds": uptime_s,
+    "load_avg": load,
+    "kernel_running": running_kernel,
+    "kernel_installed": installed_kernels,
+    "reboot_needed": reboot_needed,
+    "root_disk_pct": root_pct,
+    "root_disk_used_gb": round(du.used / (1024**3), 1),
+    "root_disk_total_gb": round(du.total / (1024**3), 1),
+    "failed_system_units": failed_units(False),
+    "failed_user_units": failed_units(True),
+    "zfs": zfs,
+    "chezmoi_sha": cz_sha,
+}))
+"""
+
+
+def probe_node(name: str) -> dict[str, Any]:
+    info = NODES[name]
+    if info["local"]:
+        cmd = [sys.executable, "-c", NODE_PROBE_SCRIPT]
+    else:
+        cmd = ["ssh", *SSH_BATCH_OPTS, name, f"python3 -c {shlex.quote(NODE_PROBE_SCRIPT)}"]
+    res = run_capture(cmd, timeout=12.0)
+    if res.returncode != 0:
+        return {
+            "name": name,
+            "ip": info["ip"],
+            "reachable": False,
+            "error": (res.stderr or res.stdout or f"exit {res.returncode}").strip(),
+        }
+    try:
+        payload = json.loads(res.stdout)
+    except json.JSONDecodeError as exc:
+        return {
+            "name": name,
+            "ip": info["ip"],
+            "reachable": False,
+            "error": f"invalid probe output: {exc}",
+        }
+    payload["name"] = name
+    payload["ip"] = info["ip"]
+    payload["reachable"] = True
+    return payload
+
+
+def probe_swarm() -> dict[str, Any]:
+    res = run_capture(["docker", "node", "ls", "--format", "{{json .}}"], timeout=8.0)
+    if res.returncode != 0:
+        return {"ok": False, "error": (res.stderr or res.stdout).strip(), "nodes": []}
+    nodes = []
+    for line in res.stdout.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        item = json.loads(line)
+        nodes.append(
+            {
+                "id": item.get("ID", ""),
+                "hostname": item.get("Hostname", ""),
+                "status": item.get("Status", ""),
+                "availability": item.get("Availability", ""),
+                "manager_status": item.get("ManagerStatus", "") or "Worker",
+                "engine_version": item.get("EngineVersion", ""),
+            }
+        )
+    return {"ok": True, "nodes": nodes}
+
+
+def probe_patroni_node(name: str) -> dict[str, Any]:
+    ip = NODES[name]["ip"]
+    url = f"http://{ip}:8008/patroni"
+    try:
+        with urllib.request.urlopen(url, timeout=2.5) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        return {
+            "node": name,
+            "ip": ip,
+            "reachable": True,
+            "state": data.get("state", "unknown"),
+            "role": data.get("role", "unknown"),
+            "sync_standby": bool(data.get("sync_standby", False)),
+            "timeline": data.get("timeline"),
+        }
+    except urllib.error.HTTPError as exc:
+        body = exc.read().decode("utf-8", errors="replace")
+        try:
+            data = json.loads(body)
+            return {
+                "node": name,
+                "ip": ip,
+                "reachable": True,
+                "state": data.get("state", f"http-{exc.code}"),
+                "role": data.get("role", "unknown"),
+                "sync_standby": bool(data.get("sync_standby", False)),
+                "timeline": data.get("timeline"),
+            }
+        except json.JSONDecodeError:
+            return {"node": name, "ip": ip, "reachable": False, "error": f"HTTP {exc.code}"}
+    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+        return {"node": name, "ip": ip, "reachable": False, "error": str(exc)}
+
+
+def probe_komodo() -> dict[str, Any]:
+    client, err = KomodoClient.from_env_file()
+    if client is None:
+        return {"available": False, "note": err}
+    try:
+        servers_raw = client.read("ListServers")
+        stacks_raw = client.read("ListStacks")
+        swarms_raw = client.read("ListSwarms")
+        alerts_raw = client.read("ListAlerts", {"query": {"resolved": False}, "page": 0})
+    except KomodoError as exc:
+        return {"available": False, "note": f"Komodo API error: {exc}"}
+
+    servers = [
+        {
+            "name": s.get("name"),
+            "state": s.get("info", {}).get("state"),
+            "err": s.get("info", {}).get("err"),
+        }
+        for s in servers_raw
+    ]
+    swarms = [
+        {
+            "name": sw.get("name"),
+            "state": sw.get("info", {}).get("state"),
+            "err": sw.get("info", {}).get("err"),
+        }
+        for sw in swarms_raw
+    ]
+    unhealthy_stacks = []
+    running_stacks = 0
+    for st in stacks_raw:
+        info = st.get("info", {})
+        state = info.get("state", "unknown")
+        if str(state).lower() == "running":
+            running_stacks += 1
+        else:
+            unhealthy_stacks.append(
+                {
+                    "name": st.get("name"),
+                    "state": state,
+                    "status": info.get("status", ""),
+                    "target": info.get("server_name") or info.get("swarm_name") or "",
+                }
+            )
+    open_alerts = []
+    for al in alerts_raw.get("alerts", []):
+        al_data = al.get("data", {})
+        inner = al_data.get("data", {}) if isinstance(al_data, dict) else {}
+        open_alerts.append(
+            {
+                "id": al.get("_id", {}).get("$oid", ""),
+                "level": al.get("level"),
+                "type": al_data.get("type") if isinstance(al_data, dict) else "",
+                "resource": inner.get("name") if isinstance(inner, dict) else "",
+                "ts": al.get("ts"),
+            }
+        )
+
+    return {
+        "available": True,
+        "url": client.url,
+        "servers": servers,
+        "swarms": swarms,
+        "stacks_total": len(stacks_raw),
+        "stacks_running": running_stacks,
+        "unhealthy_stacks": unhealthy_stacks,
+        "open_alerts": open_alerts,
+    }
+
+
+def probe_local_repos() -> dict[str, Any]:
+    cz_status_res = run_capture(["chezmoi", "status"], timeout=10.0)
+    cz_status_lines = [ln for ln in cz_status_res.stdout.splitlines() if ln.strip()]
+    cz_git_dirty = run_capture(
+        ["git", "-C", str(CHEZMOI_DIR), "status", "--porcelain"], timeout=5.0
+    )
+    cz_dirty_lines = [ln for ln in cz_git_dirty.stdout.splitlines() if ln.strip()]
+    cz_branch = run_capture(
+        ["git", "-C", str(CHEZMOI_DIR), "rev-parse", "--abbrev-ref", "HEAD"], timeout=5.0
+    ).stdout.strip()
+    cz_sha = run_capture(
+        ["git", "-C", str(CHEZMOI_DIR), "rev-parse", "--short", "HEAD"], timeout=5.0
+    ).stdout.strip()
+
+    infra: dict[str, Any] = {"present": DLCO_INFRA_DIR.is_dir()}
+    if DLCO_INFRA_DIR.is_dir():
+        branch = run_capture(
+            ["git", "-C", str(DLCO_INFRA_DIR), "rev-parse", "--abbrev-ref", "HEAD"], timeout=5.0
+        ).stdout.strip()
+        sha = run_capture(
+            ["git", "-C", str(DLCO_INFRA_DIR), "rev-parse", "--short", "HEAD"], timeout=5.0
+        ).stdout.strip()
+        porcelain = run_capture(
+            ["git", "-C", str(DLCO_INFRA_DIR), "status", "--porcelain"], timeout=5.0
+        ).stdout.splitlines()
+        dirty_files = [ln for ln in porcelain if ln.strip()]
+        ahead_res = run_capture(
+            ["git", "-C", str(DLCO_INFRA_DIR), "rev-list", "--count", "origin/prod..HEAD"],
+            timeout=5.0,
+        )
+        ahead_of_prod = int(ahead_res.stdout.strip()) if ahead_res.returncode == 0 else None
+        infra.update(
+            {
+                "branch": branch,
+                "sha": sha,
+                "dirty": bool(dirty_files),
+                "dirty_count": len(dirty_files),
+                "ahead_of_prod": ahead_of_prod,
+            }
+        )
+
+    return {
+        "chezmoi": {
+            "branch": cz_branch,
+            "sha": cz_sha,
+            "source_dirty_count": len(cz_dirty_lines),
+            "target_drift_count": len(cz_status_lines),
+            "target_drift": cz_status_lines,
+        },
+        "dlco_infra": infra,
+    }
+
+
+def cmd_status(args: argparse.Namespace) -> int:
+    with ThreadPoolExecutor(max_workers=10) as pool:
+        node_futs = {name: pool.submit(probe_node, name) for name in NODE_ORDER}
+        patroni_futs = {name: pool.submit(probe_patroni_node, name) for name in NODE_ORDER}
+        swarm_fut = pool.submit(probe_swarm)
+        komodo_fut = pool.submit(probe_komodo)
+        repos_fut = pool.submit(probe_local_repos)
+
+        nodes = {name: fut.result() for name, fut in node_futs.items()}
+        patroni = [patroni_futs[name].result() for name in NODE_ORDER]
+        swarm = swarm_fut.result()
+        komodo = komodo_fut.result()
+        repos = repos_fut.result()
+
+    payload = {
+        "nodes": [nodes[n] for n in NODE_ORDER],
+        "swarm": swarm,
+        "patroni": patroni,
+        "komodo": komodo,
+        "repos": repos,
+    }
+
+    if args.json:
+        print(json.dumps(payload, indent=2))
+        return 0
+
+    print(bold("=== Nodes ==="))
+    header = f"{'NODE':<8} {'STATE':<6} {'UPTIME':<11} {'LOAD (1/5/15)':<17} {'ROOT':<6} {'KERNEL':<15} {'REBOOT':<7} {'FAILED':<7} {'CHEZMOI'}"
+    print(dim(header))
+    state_up = green(f"{'UP':<6}")
+    state_down = red(f"{'DOWN':<6}")
+    for name in NODE_ORDER:
+        n = nodes[name]
+        if not n["reachable"]:
+            print(f"{name:<8} {state_down} {n.get('error', '')}")
+            continue
+        up = format_duration(n["uptime_seconds"]) if n.get("uptime_seconds") is not None else "?"
+        load_str = "/".join(f"{x:.2f}" for x in n["load_avg"])
+        disk_str = f"{n['root_disk_pct']:.0f}%"
+        disk_fmt = red(f"{disk_str:<6}") if n["root_disk_pct"] >= 85 else f"{disk_str:<6}"
+        reboot_str = yellow(f"{'YES':<7}") if n["reboot_needed"] else green(f"{'no':<7}")
+        failed_all = n["failed_system_units"] + [f"user:{u}" for u in n["failed_user_units"]]
+        failed_cnt = str(len(failed_all))
+        failed_str = yellow(f"{failed_cnt:<7}") if failed_all else green(f"{failed_cnt:<7}")
+        cz_sha = n.get("chezmoi_sha") or "-"
+        print(
+            f"{name:<8} {state_up} {up:<11} {load_str:<17} {disk_fmt} "
+            f"{n['kernel_running']:<15} {reboot_str} {failed_str} {cz_sha}"
+        )
+        if failed_all:
+            print(f"         failed units: {', '.join(failed_all)}")
+        if n.get("zfs"):
+            zfs = n["zfs"]
+            pool_bits = []
+            for p in zfs["pools"]:
+                st = green(p["health"]) if p["health"] == "ONLINE" else red(p["health"])
+                pool_bits.append(f"{p['name']}={st}({p['cap']})")
+            warn = ""
+            if zfs["has_data_errors"]:
+                warn = f" [{red('DATA ERRORS')}]"
+            elif not zfs["all_healthy"]:
+                warn = f" [{yellow('status warnings, no data errors')}]"
+            print(f"         zfs: {', '.join(pool_bits)}{warn}")
+
+    print()
+    print(bold("=== Docker Swarm ==="))
+    if not swarm["ok"]:
+        print(red(f"  error: {swarm['error']}"))
+    else:
+        for s in swarm["nodes"]:
+            st = green(s["status"]) if s["status"] == "Ready" else red(s["status"])
+            print(
+                f"  {s['hostname']:<8} status={st} avail={s['availability']} "
+                f"role={s['manager_status']} engine={s['engine_version']}"
+            )
+
+    print()
+    print(bold("=== Patroni HA ==="))
+    for p in patroni:
+        if not p["reachable"]:
+            print(f"  {p['node']:<8} {red('UNREACHABLE')} ({p.get('error', '')})")
+            continue
+        role = p["role"]
+        if role == "replica" and p.get("sync_standby"):
+            role = "sync-replica"
+        state_fmt = green(p["state"]) if p["state"] == "running" else red(p["state"])
+        print(f"  {p['node']:<8} role={role:<13} state={state_fmt} timeline={p.get('timeline')}")
+
+    print()
+    print(bold("=== Komodo ==="))
+    if not komodo["available"]:
+        print(yellow(f"  unavailable: {komodo['note']}"))
+    else:
+        srv_parts = [
+            f"{s['name']}={green(s['state']) if s['state'] == 'Ok' else red(str(s['state']))}"
+            for s in komodo["servers"]
+        ]
+        sw_parts = [
+            f"{s['name']}={green(s['state']) if s['state'] == 'Healthy' else red(str(s['state']))}"
+            for s in komodo["swarms"]
+        ]
+        print(f"  servers: {', '.join(srv_parts)}")
+        if sw_parts:
+            print(f"  swarms:  {', '.join(sw_parts)}")
+        st_summary = f"{komodo['stacks_running']}/{komodo['stacks_total']} running"
+        if komodo["unhealthy_stacks"]:
+            print(f"  stacks:  {yellow(st_summary)}")
+            for st in komodo["unhealthy_stacks"]:
+                print(f"           - {st['name']} ({st['target']}): {red(str(st['state']))} {st['status']}")
+        else:
+            print(f"  stacks:  {green(st_summary)}")
+        alerts = komodo["open_alerts"]
+        if alerts:
+            print(f"  alerts:  {red(f'{len(alerts)} open')}")
+            for al in alerts:
+                print(f"           - [{al['level']}] {al['type']} {al['resource']}")
+        else:
+            print(f"  alerts:  {green('0 open')}")
+
+    print()
+    print(bold("=== Repos (local) ==="))
+    cz = repos["chezmoi"]
+    cz_state = (
+        green("clean")
+        if cz["source_dirty_count"] == 0 and cz["target_drift_count"] == 0
+        else yellow(f"source_dirty={cz['source_dirty_count']} target_drift={cz['target_drift_count']}")
+    )
+    print(f"  chezmoi:    {cz['branch']}@{cz['sha']} ({cz_state})")
+    infra = repos["dlco_infra"]
+    if not infra["present"]:
+        print(f"  dlco-infra: {yellow('not found')} at {DLCO_INFRA_DIR}")
+    else:
+        dirty_s = yellow(f"dirty({infra['dirty_count']})") if infra["dirty"] else green("clean")
+        ahead = infra.get("ahead_of_prod")
+        ahead_s = f", {ahead} ahead of origin/prod" if ahead else ""
+        print(f"  dlco-infra: {infra['branch']}@{infra['sha']} ({dirty_s}{ahead_s})")
+
+    return 0
+
+
+def cmd_validate(_args: argparse.Namespace) -> int:
+    checks = [
+        ("dlco-infra (just validate)", ["just", "validate"], DLCO_INFRA_DIR),
+        (
+            "chezmoi templates (test-templates.sh)",
+            [str(CHEZMOI_DIR / "tests" / "test-templates.sh")],
+            CHEZMOI_DIR,
+        ),
+    ]
+    failed: list[str] = []
+    for label, cmd, cwd in checks:
+        print(bold(f"==> {label}"))
+        res = subprocess.run(cmd, cwd=cwd, check=False)
+        if res.returncode != 0:
+            print(red(f"FAIL: {label} (exit {res.returncode})\n"))
+            failed.append(label)
+        else:
+            print(green(f"PASS: {label}\n"))
+
+    if failed:
+        print(red(f"Validation failed: {', '.join(failed)}"), file=sys.stderr)
+        return 1
+    print(green("All fleet validations passed."))
+    return 0
+
+
+def _git_infra(*git_args: str) -> subprocess.CompletedProcess[str]:
+    return run_capture(["git", "-C", str(DLCO_INFRA_DIR), *git_args], timeout=30.0)
+
+
+def _git_infra_ok(*git_args: str) -> tuple[str | None, str | None]:
+    res = _git_infra(*git_args)
+    if res.returncode != 0:
+        err = (res.stderr or res.stdout or f"exit {res.returncode}").strip()
+        return None, f"git {' '.join(git_args)} failed: {err}"
+    return res.stdout.strip(), None
+
+
+def _latest_deploy_update_id(client: KomodoClient, proc_id: str) -> str | None:
+    res = client.read(
+        "ListUpdates",
+        {"query": {"operation": "RunProcedure", "target.id": proc_id}, "page": 0},
+    )
+    updates = res.get("updates", [])
+    return updates[0].get("id") if updates else None
+
+
+def _poll_komodo_deploy(
+    client: KomodoClient,
+    proc_id: str,
+    prev_update_id: str | None,
+    *,
+    webhook_wait_s: float = 10.0,
+    poll_timeout_s: float = 600.0,
+) -> int:
+    update_id: str | None = None
+    deadline = time.monotonic() + webhook_wait_s
+    print(f"Waiting up to {int(webhook_wait_s)}s for Komodo webhook to trigger {KOMODO_DEPLOY_PROCEDURE}...")
+    while time.monotonic() < deadline:
+        latest = _latest_deploy_update_id(client, proc_id)
+        if latest and latest != prev_update_id:
+            update_id = latest
+            print(f"Detected Komodo update {update_id} (webhook).")
+            break
+        time.sleep(2.0)
+
+    if not update_id:
+        print(f"No webhook run detected; triggering {KOMODO_DEPLOY_PROCEDURE} via Komodo API...")
+        exec_resp = client.execute("RunProcedure", {"procedure": KOMODO_DEPLOY_PROCEDURE})
+        update_id = exec_resp.get("_id", {}).get("$oid") or exec_resp.get("id")
+        if not update_id:
+            print(red(f"Komodo did not return an update ID: {exec_resp}"), file=sys.stderr)
+            return 1
+        print(f"Triggered Komodo update {update_id}.")
+
+    seen_stages = 0
+    poll_deadline = time.monotonic() + poll_timeout_s
+    while True:
+        upd = client.read("GetUpdate", {"id": update_id})
+        logs = upd.get("logs") or []
+        while seen_stages < len(logs):
+            entry = logs[seen_stages]
+            stage = entry.get("stage", f"stage-{seen_stages + 1}")
+            ok = entry.get("success", True)
+            mark = green("✓") if ok else red("✗")
+            print(f"  {mark} {stage}")
+            seen_stages += 1
+
+        status = upd.get("status", "")
+        if status == "Complete":
+            success = bool(upd.get("success"))
+            duration_s = ((upd.get("end_ts") or 0) - (upd.get("start_ts") or 0)) / 1000.0
+            dur_str = f" in {duration_s:.1f}s" if duration_s > 0 else ""
+            if success:
+                print(green(f"Komodo {KOMODO_DEPLOY_PROCEDURE} completed successfully{dur_str}."))
+                return 0
+            print(red(f"Komodo {KOMODO_DEPLOY_PROCEDURE} FAILED{dur_str}."), file=sys.stderr)
+            for entry in logs:
+                if not entry.get("success", True):
+                    print(red(f"--- failed stage: {entry.get('stage')} ---"), file=sys.stderr)
+                    if entry.get("stderr"):
+                        print(entry["stderr"].rstrip(), file=sys.stderr)
+                    elif entry.get("stdout"):
+                        print(entry["stdout"].rstrip(), file=sys.stderr)
+            return 1
+
+        if time.monotonic() >= poll_deadline:
+            print(
+                red(f"Timed out waiting for Komodo update {update_id} (last status: {status})."),
+                file=sys.stderr,
+            )
+            return 1
+        time.sleep(3.0)
+
+
+def cmd_deploy(args: argparse.Namespace) -> int:
+    if not DLCO_INFRA_DIR.is_dir():
+        print(red(f"dlco-infra repo not found at {DLCO_INFRA_DIR}"), file=sys.stderr)
+        return 1
+
+    print(bold("==> Running just validate in dlco-infra"))
+    val_res = subprocess.run(["just", "validate"], cwd=DLCO_INFRA_DIR, check=False)
+    if val_res.returncode != 0:
+        print(red("Refusing to deploy: `just validate` failed."), file=sys.stderr)
+        return 1
+
+    branch, err = _git_infra_ok("rev-parse", "--abbrev-ref", "HEAD")
+    if err is not None:
+        print(red(err), file=sys.stderr)
+        return 1
+    if branch != "main":
+        print(red(f"Refusing to deploy: must be on 'main' (currently on '{branch}')."), file=sys.stderr)
+        return 1
+
+    dirty, err = _git_infra_ok("status", "--porcelain")
+    if err is not None:
+        print(red(err), file=sys.stderr)
+        return 1
+    if dirty:
+        print(red("Refusing to deploy: working tree in dlco-infra is dirty."), file=sys.stderr)
+        return 1
+
+    fetch = _git_infra("fetch", "origin", "main", "prod")
+    if fetch.returncode != 0:
+        print(red(f"git fetch failed: {fetch.stderr.strip()}"), file=sys.stderr)
+        return 1
+
+    head_sha, err = _git_infra_ok("rev-parse", "HEAD")
+    if err is not None:
+        print(red(err), file=sys.stderr)
+        return 1
+    origin_main_sha, err = _git_infra_ok("rev-parse", "origin/main")
+    if err is not None:
+        print(red(err), file=sys.stderr)
+        return 1
+    if head_sha != origin_main_sha:
+        anc = _git_infra("merge-base", "--is-ancestor", "origin/main", "HEAD")
+        if anc.returncode != 0:
+            print(
+                red("Refusing to deploy: local 'main' is behind or diverged from 'origin/main'."),
+                file=sys.stderr,
+            )
+            return 1
+        if args.dry_run:
+            print(yellow("Dry run: local 'main' is ahead of 'origin/main' and would be pushed."))
+        else:
+            print("Pushing local 'main' to 'origin/main'...")
+            push_main = _git_infra("push", "origin", "main")
+            if push_main.returncode != 0:
+                print(red(f"git push origin main failed: {push_main.stderr.strip()}"), file=sys.stderr)
+                return 1
+
+    anc_prod = _git_infra("merge-base", "--is-ancestor", "origin/prod", "main")
+    if anc_prod.returncode != 0:
+        print(
+            red("Refusing to deploy: 'origin/prod' cannot be fast-forwarded to 'main'."),
+            file=sys.stderr,
+        )
+        return 1
+
+    commits, err = _git_infra_ok("log", "--oneline", "origin/prod..main")
+    if err is not None:
+        print(red(err), file=sys.stderr)
+        return 1
+    if not commits:
+        short_sha, _ = _git_infra_ok("rev-parse", "--short", "main")
+        print(green(f"'prod' is already up to date with 'main' ({short_sha or head_sha[:7]})."))
+        return 0
+
+    print(bold("\n==> Commits to promote (prod..main):"))
+    print(commits)
+
+    if args.dry_run:
+        print(yellow("\nDry run complete; no refs pushed."))
+        return 0
+
+    komodo_client: KomodoClient | None = None
+    komodo_err: str | None = None
+    proc_id: str | None = None
+    prev_update_id: str | None = None
+    if not args.no_wait:
+        komodo_client, komodo_err = KomodoClient.from_env_file()
+        if komodo_client:
+            try:
+                proc = komodo_client.read("GetProcedure", {"procedure": KOMODO_DEPLOY_PROCEDURE})
+                proc_id = proc.get("_id", {}).get("$oid") or proc.get("id")
+                if proc_id:
+                    prev_update_id = _latest_deploy_update_id(komodo_client, proc_id)
+            except KomodoError as exc:
+                komodo_err = f"Komodo pre-check failed: {exc}"
+                komodo_client = None
+
+    print(bold("\n==> Promoting main -> prod"))
+    push_prod = _git_infra("push", "origin", "main:prod")
+    if push_prod.returncode != 0:
+        print(red(f"git push origin main:prod failed: {push_prod.stderr.strip()}"), file=sys.stderr)
+        return 1
+
+    upd_local = _git_infra("branch", "-f", "prod", "main")
+    if upd_local.returncode != 0:
+        print(yellow(f"Warning: failed to update local prod ref: {upd_local.stderr.strip()}"), file=sys.stderr)
+
+    short_sha, _ = _git_infra_ok("rev-parse", "--short", "main")
+    print(green(f"Fast-forwarded 'prod' -> {short_sha or head_sha[:7]} (working tree remains on 'main')."))
+
+    if args.no_wait:
+        return 0
+
+    if not komodo_client or not proc_id:
+        print(yellow(f"Skipping Komodo deploy poll: {komodo_err or 'procedure not found'}"), file=sys.stderr)
+        return 0
+
+    try:
+        return _poll_komodo_deploy(komodo_client, proc_id, prev_update_id)
+    except KomodoError as exc:
+        print(red(f"Komodo polling error: {exc}"), file=sys.stderr)
+        return 1
+
+
+def _sync_host(name: str) -> dict[str, Any]:
+    script = (
+        "chezmoi-autoupdate --sync; "
+        "rc=$?; "
+        "sha=$(git -C \"$HOME/.local/share/chezmoi\" rev-parse --short HEAD 2>/dev/null || echo '-'); "
+        "st=$(chezmoi-autoupdate --status 2>/dev/null || echo 'no status'); "
+        "printf '%s\\n%s\\n%s\\n' \"$rc\" \"$sha\" \"$st\""
+    )
+    if NODES[name]["local"]:
+        cmd = ["bash", "-c", script]
+    else:
+        cmd = ["ssh", *SSH_BATCH_OPTS, name, script]
+    res = run_capture(cmd, timeout=120.0)
+    if res.returncode != 0:
+        return {
+            "host": name,
+            "ok": False,
+            "sha": "-",
+            "status": (res.stderr or res.stdout or f"exit {res.returncode}").strip(),
+        }
+    lines = res.stdout.splitlines()
+    sync_rc = int(lines[0]) if lines and lines[0].isdigit() else 1
+    sha = lines[1] if len(lines) > 1 else "-"
+    status_line = " ".join(lines[2:]).strip() if len(lines) > 2 else ""
+    ok = sync_rc == 0 and "failed" not in status_line.lower()
+    return {"host": name, "ok": ok, "sha": sha, "status": status_line}
+
+
+def cmd_sync(_args: argparse.Namespace) -> int:
+    with ThreadPoolExecutor(max_workers=len(NODE_ORDER)) as pool:
+        futs = {name: pool.submit(_sync_host, name) for name in NODE_ORDER}
+        results = [futs[name].result() for name in NODE_ORDER]
+
+    exit_code = 0
+    for r in results:
+        mark = green("✓") if r["ok"] else red("✗")
+        if not r["ok"]:
+            exit_code = 1
+        print(f"{mark} {r['host']:<8} {r['sha']:<9} {r['status']}")
+    return exit_code
+
+
+def _list_host_containers(host: str) -> tuple[list[dict[str, str]], str | None]:
+    fmt = '{{.Names}}\t{{.Label "com.docker.compose.project"}}\t{{.Label "com.docker.stack.namespace"}}\t{{.State}}\t{{.Status}}'
+    res = run_capture([*docker_base_cmd(host), "ps", "-a", "--format", fmt], timeout=10.0)
+    if res.returncode != 0:
+        return [], (res.stderr or res.stdout).strip()
+    items = []
+    for line in res.stdout.splitlines():
+        if not line.strip():
+            continue
+        parts = line.split("\t")
+        while len(parts) < 5:
+            parts.append("")
+        items.append(
+            {
+                "host": host,
+                "name": parts[0],
+                "stack": parts[1] or parts[2] or "-",
+                "compose_project": parts[1],
+                "swarm_stack": parts[2],
+                "state": parts[3],
+                "status": parts[4],
+            }
+        )
+    return items, None
+
+
+def _match_containers(containers: list[dict[str, str]], query: str) -> list[dict[str, str]]:
+    def prefer_running(matches: list[dict[str, str]]) -> list[dict[str, str]]:
+        running = [m for m in matches if m["state"] == "running"]
+        return running or matches
+
+    exact = [c for c in containers if c["name"] == query]
+    if exact:
+        return prefer_running(exact)
+
+    stack_exact = [
+        c for c in containers if c["compose_project"] == query or c["swarm_stack"] == query
+    ]
+    if stack_exact:
+        return prefer_running(stack_exact)
+
+    q = query.lower()
+    substr = [
+        c
+        for c in containers
+        if q in c["name"].lower()
+        or q in c["compose_project"].lower()
+        or q in c["swarm_stack"].lower()
+    ]
+    if substr:
+        return prefer_running(substr)
+    return []
+
+
+def _stream_container_logs(host: str, container: str, tail: int, follow: bool) -> int:
+    cmd = [*docker_base_cmd(host), "logs", "--tail", str(tail)]
+    if follow:
+        cmd.append("--follow")
+    cmd.append(container)
+    print(dim(f"[{host}] {container}"), file=sys.stderr)
+    try:
+        return subprocess.run(cmd, check=False).returncode
+    except KeyboardInterrupt:
+        return 130
+
+
+def cmd_logs(args: argparse.Namespace) -> int:
+    hosts = [args.host] if args.host else list(NODE_ORDER)
+    all_containers: list[dict[str, str]] = []
+    errors: list[str] = []
+
+    with ThreadPoolExecutor(max_workers=len(hosts)) as pool:
+        futs = {h: pool.submit(_list_host_containers, h) for h in hosts}
+        for h in hosts:
+            items, err = futs[h].result()
+            if err:
+                errors.append(f"{h}: {err}")
+            else:
+                all_containers.extend(items)
+
+    matches = _match_containers(all_containers, args.target)
+    if not matches:
+        for err in errors:
+            print(yellow(f"Warning: {err}"), file=sys.stderr)
+        scope = args.host or "any fleet host"
+        print(red(f"No container or stack matching '{args.target}' on {scope}."), file=sys.stderr)
+        return 1
+
+    if len(matches) == 1:
+        m = matches[0]
+        return _stream_container_logs(m["host"], m["name"], args.tail, args.follow)
+
+    name_w = max(len("CONTAINER"), *(len(m["name"]) for m in matches))
+    stack_w = max(len("STACK"), *(len(m["stack"]) for m in matches))
+    print(f"Multiple matches for '{args.target}':")
+    print(dim(f"  {'HOST':<8} {'CONTAINER':<{name_w}}  {'STACK':<{stack_w}}  {'STATUS'}"))
+    for m in matches:
+        print(f"  {m['host']:<8} {m['name']:<{name_w}}  {m['stack']:<{stack_w}}  {m['status']}")
+    print("\nRe-run with an exact container name and/or --host <host>.")
+    return 0
+
+
+def cmd_vm(args: argparse.Namespace) -> int:
+    action = args.action
+    vm_name = args.name
+    if action == "status":
+        remote_cmd = shlex.join(["virsh", "-r", "-c", "qemu:///system", "list", "--all"])
+        cmd = ["ssh", *SSH_BATCH_OPTS, "dlco-2", remote_cmd]
+        try:
+            return subprocess.run(cmd, timeout=15.0, check=False).returncode
+        except subprocess.TimeoutExpired:
+            print(red("Timed out querying VM status on dlco-2."), file=sys.stderr)
+            return 124
+        except OSError as exc:
+            print(red(str(exc)), file=sys.stderr)
+            return 127
+
+    if not VM_NAME_RE.fullmatch(vm_name):
+        print(
+            red(f"Invalid VM name '{vm_name}': must match [A-Za-z0-9][A-Za-z0-9._-]*"),
+            file=sys.stderr,
+        )
+        return 2
+
+    # Mutating actions go through plain `ssh dlco-2 sudo` so cc-askpass prompts Dmitry.
+    remote_args = ["sudo", "virsh", "-c", "qemu:///system", action]
+    if action == "autostart" and args.disable:
+        remote_args.append("--disable")
+    remote_args.append(vm_name)
+    cmd = ["ssh", "-o", "ConnectTimeout=5", "dlco-2", shlex.join(remote_args)]
+    try:
+        return subprocess.run(cmd, check=False).returncode
+    except OSError as exc:
+        print(red(str(exc)), file=sys.stderr)
+        return 127
+
+
+def _resolve_targets(target: str) -> list[str]:
+    if target == "all":
+        return list(NODE_ORDER)
+    if target == "remotes":
+        return ["dlco-2", "dlco-3"]
+    hosts: list[str] = []
+    for raw in target.split(","):
+        h = raw.strip().lower()
+        if not h:
+            continue
+        if h not in NODES:
+            raise ValueError(f"Unknown host '{raw}'. Valid hosts: {', '.join(NODE_ORDER)}")
+        if h not in hosts:
+            hosts.append(h)
+    if not hosts:
+        raise ValueError("No target hosts specified.")
+    return hosts
+
+
+def _run_on_host(
+    host: str,
+    cmd_args: list[str],
+    print_lock: threading.Lock,
+    timeout: float = DEFAULT_RUN_TIMEOUT,
+) -> int:
+    if NODES[host]["local"]:
+        argv = list(cmd_args)
+    else:
+        argv = ["ssh", *SSH_BATCH_OPTS, host, shlex.join(cmd_args)]
+
+    prefix = f"[{host}] "
+    try:
+        proc = subprocess.Popen(
+            argv,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            bufsize=1,
+            start_new_session=True,
+        )
+    except OSError as exc:
+        with print_lock:
+            sys.stderr.write(f"{prefix}{red(str(exc))}\n")
+            sys.stderr.flush()
+        return 127 if isinstance(exc, FileNotFoundError) else 126
+
+    timed_out = threading.Event()
+
+    def _kill_on_timeout() -> None:
+        timed_out.set()
+        try:
+            os.killpg(proc.pid, signal.SIGTERM)
+        except OSError:
+            try:
+                proc.terminate()
+            except OSError:
+                pass
+        try:
+            proc.wait(timeout=3.0)
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except OSError:
+                try:
+                    proc.kill()
+                except OSError:
+                    pass
+
+    timer: threading.Timer | None = None
+    if timeout > 0:
+        timer = threading.Timer(timeout, _kill_on_timeout)
+        timer.daemon = True
+        timer.start()
+
+    try:
+        assert proc.stdout is not None
+        for line in proc.stdout:
+            with print_lock:
+                sys.stdout.write(f"{prefix}{line}")
+                sys.stdout.flush()
+        rc = proc.wait()
+    finally:
+        if timer is not None:
+            timer.cancel()
+        if proc.stdout is not None:
+            proc.stdout.close()
+
+    if timed_out.is_set():
+        with print_lock:
+            sys.stderr.write(f"{prefix}{red(f'timed out after {timeout:g}s')}\n")
+            sys.stderr.flush()
+        return 124
+    return rc
+
+
+def cmd_run(args: argparse.Namespace) -> int:
+    cmd_args = list(args.cmd)
+    if cmd_args and cmd_args[0] == "--":
+        cmd_args = cmd_args[1:]
+    if not cmd_args:
+        print(red("No command provided. Usage: fleet run <target> -- <cmd...>"), file=sys.stderr)
+        return 2
+    if args.timeout < 0:
+        print(red("--timeout must be >= 0."), file=sys.stderr)
+        return 2
+    try:
+        hosts = _resolve_targets(args.target)
+    except ValueError as exc:
+        print(red(str(exc)), file=sys.stderr)
+        return 2
+
+    print_lock = threading.Lock()
+    failures: dict[str, int] = {}
+    with ThreadPoolExecutor(max_workers=len(hosts)) as pool:
+        futs = {pool.submit(_run_on_host, h, cmd_args, print_lock, args.timeout): h for h in hosts}
+        for fut in as_completed(futs):
+            h = futs[fut]
+            rc = fut.result()
+            if rc != 0:
+                failures[h] = rc
+
+    if failures:
+        summary = ", ".join(f"{h}(exit {rc})" for h, rc in sorted(failures.items()))
+        print(red(f"Command failed on: {summary}"), file=sys.stderr)
+        return 1
+    return 0
+
+
+def cmd_update(args: argparse.Namespace) -> int:
+    exe = shutil.which("server-update") or str(Path.home() / ".local" / "bin" / "server-update")
+    if not Path(exe).is_file():
+        print(red("server-update not found in PATH or ~/.local/bin/server-update"), file=sys.stderr)
+        return 127
+    cmd = [exe, "--all"]
+    if args.yes:
+        cmd.append("-y")
+    os.execv(exe, cmd)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="fleet",
+        description="Unified portal CLI for the DLCO 3-node homelab fleet.",
+    )
+    sub = parser.add_subparsers(dest="subcommand", required=True)
+
+    p_status = sub.add_parser("status", help="Parallel fleet health overview")
+    p_status.add_argument("--json", action="store_true", help="Emit machine-readable JSON")
+    p_status.set_defaults(func=cmd_status)
+
+    p_val = sub.add_parser("validate", help="Run dlco-infra and chezmoi validation suites")
+    p_val.set_defaults(func=cmd_validate)
+
+    p_deploy = sub.add_parser("deploy", help="Validate, promote main -> prod, and watch Komodo deploy")
+    p_deploy.add_argument("--dry-run", action="store_true", help="Validate and show commits without pushing")
+    p_deploy.add_argument("--no-wait", action="store_true", help="Do not wait for Komodo procedure completion")
+    p_deploy.set_defaults(func=cmd_deploy)
+
+    p_sync = sub.add_parser("sync", help="Run chezmoi-autoupdate --sync across all nodes")
+    p_sync.set_defaults(func=cmd_sync)
+
+    p_logs = sub.add_parser("logs", help="View Docker container or stack logs across the fleet")
+    p_logs.add_argument("target", help="Container name, compose project, swarm stack, or substring")
+    p_logs.add_argument("--host", choices=NODE_ORDER, help="Target a specific host")
+    p_logs.add_argument("--tail", "-n", type=int, default=100, help="Lines to show (default: 100)")
+    p_logs.add_argument("--follow", "-f", action="store_true", help="Stream logs continuously")
+    p_logs.set_defaults(func=cmd_logs)
+
+    p_vm = sub.add_parser("vm", help="Manage libvirt VMs on dlco-2")
+    p_vm.add_argument("action", choices=("status", "start", "shutdown", "reboot", "autostart"))
+    p_vm.add_argument("name", nargs="?", default="vspc", help="VM name (default: vspc)")
+    p_vm.add_argument("--disable", action="store_true", help="Disable autostart (with autostart action)")
+    p_vm.set_defaults(func=cmd_vm)
+
+    p_run = sub.add_parser("run", help="Run a command in parallel across fleet nodes")
+    p_run.add_argument(
+        "--timeout",
+        type=float,
+        default=DEFAULT_RUN_TIMEOUT,
+        help=f"Per-host timeout in seconds (0 disables; default: {int(DEFAULT_RUN_TIMEOUT)})",
+    )
+    p_run.add_argument("target", help="'all', 'remotes', or comma-separated hosts (e.g. dlco-1,dlco-2)")
+    p_run.add_argument("cmd", nargs=argparse.REMAINDER, help="Command to execute (after --)")
+    p_run.set_defaults(func=cmd_run)
+
+    p_upd = sub.add_parser("update", help="Run server-update --all across the fleet")
+    p_upd.add_argument("-y", "--yes", action="store_true", help="Non-interactive mode")
+    p_upd.set_defaults(func=cmd_update)
+
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    return int(args.func(args))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

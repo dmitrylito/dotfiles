@@ -23,7 +23,8 @@ ENCRYPTED_FIXTURES = {
         f"{group}:\n  VALIDATION_ONLY: '1'\n"
         + ("  GITHUB_PERSONAL_ACCESS_TOKEN: validation-only-token\n  OPS_CENTER_MCP_API_KEY: validation-only-ops-token\n" if group == "shared" else "")
         + ("  USERNAME: validation-only-user\n  PASSWORD: validation-only-pass\n" if group == "adguard" else "")
-        for group in ("shared", "omada-mcp", "adguard", "gluetun", "caddy", "fc-api")
+        + ("  KOMODO_URL: https://komodo.example.invalid\n  KOMODO_API_KEY: validation-only-key\n  KOMODO_API_SECRET: validation-only-secret\n" if group == "komodo" else "")
+        for group in ("shared", "omada-mcp", "adguard", "gluetun", "caddy", "fc-api", "komodo")
     ),
     "secrets/moshi-pairing-token.age": "validation-only-token\n",
     "secrets/window-time-chrome-extension.pem.age": "validation-only-key\n",
@@ -139,6 +140,18 @@ def validate_case(profile, work, hostname, staged, scratch, base_env, age):
     assert ("ROCR_VISIBLE_DEVICES=0" in state[".zshenv"]["contents"]) == (profile == "omarchy" and hostname == "fcoffice"), label
     for unit in ("minecraft-save.service", "minecraft-save.timer", "timers.target.wants/minecraft-save.timer"):
         assert (f".config/systemd/user/{unit}" in state) == (profile == "server" and hostname == "DLCO-1"), f"{label}: {unit}"
+    is_dlco1 = profile == "server" and hostname == "DLCO-1"
+    for target in (
+        ".config/secrets/komodo.env",
+        ".local/bin/fleet",
+        ".agents/skills/dlco-fleet/SKILL.md",
+        ".claude/skills/dlco-fleet",
+        ".gemini/config/skills/dlco-fleet",
+    ):
+        assert (target in state) == is_dlco1, f"{label}: {target}"
+    if is_dlco1:
+        komodo_env = state[".config/secrets/komodo.env"]["contents"]
+        assert "KOMODO_URL=https://komodo.example.invalid" in komodo_env and "KOMODO_API_KEY=validation-only-key" in komodo_env and "KOMODO_API_SECRET=validation-only-secret" in komodo_env and "<no value>" not in komodo_env, label
     assert "docker-appdata/homepage/services.yaml" not in state, label
     codex = tomllib.loads(state[".codex/config.toml"]["contents"])
     ops_mcp = codex["mcp_servers"]["ops-center"]
