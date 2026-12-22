@@ -35,7 +35,8 @@ _fleet() {
     'logs:View Docker container or stack logs across the fleet'
     'vm:Manage libvirt VMs on dlco-2'
     'run:Run a command in parallel across fleet nodes'
-    'update:Run server-update --all across the fleet'
+    'update:Update packages in parallel across the fleet'
+    'reboot:Safe staggered rolling kernel reboot (dlco-2 -> dlco-3 -> dlco-1)'
   )
 
   _arguments -C \
@@ -84,8 +85,18 @@ _fleet() {
           ;;
         update)
           _arguments \
+            '--host[Target a single host]:host:(dlco-1 dlco-2 dlco-3)' \
+            '--reboot[Run safe staggered rolling reboot if any kernel updated]' \
+            '--include-local[Include dlco-1 last when chaining --reboot]' \
             '-y[Non-interactive mode]' \
             '--yes[Non-interactive mode]' \
+            '(-h --help)'{-h,--help}'[Show help]'
+          ;;
+        reboot)
+          _arguments \
+            '--host[Limit reboot to a single host]:host:(dlco-1 dlco-2 dlco-3)' \
+            '--include-local[Also schedule dlco-1 reboot after remote nodes finish]' \
+            '--force[Reboot even if running kernel already matches linux-lts]' \
             '(-h --help)'{-h,--help}'[Show help]'
           ;;
         tui|validate|sync)

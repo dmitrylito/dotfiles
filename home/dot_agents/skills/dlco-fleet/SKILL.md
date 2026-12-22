@@ -38,7 +38,8 @@ Run from `DLCO-1`:
   - `fleet logs` — inspect service/container logs across fleet hosts
   - `fleet vm` — inspect or control `vspc` on `DLCO-2`
   - `fleet run` — execute bounded read-only diagnostics or ad-hoc commands across nodes
-  - `fleet update` — coordinated Arch package updates across the fleet
+  - `fleet update [--host ...] [--reboot] [--include-local]` — parallel Arch/AUR/mise/chezmoi updates via `fleet auth`
+  - `fleet reboot [--host ...] [--include-local] [--force]` — safe staggered rolling kernel reboot (`dlco-2 → dlco-3 → dlco-1`) with Patroni quorum checks
 - **Remote Docker contexts (read/inspect/triage without SSH boilerplate):**
   - `docker --context dlco-2 ps` / `docker --context dlco-3 ps`
   - `docker --context dlco-3 service ls` (Swarm services on `dlco-swarm`)

@@ -29,11 +29,13 @@ red() { printf '\e[31m%s\e[0m\n' "$*" >&2; }
 unattended=0
 all=0
 from_stdin=0
+exit_reboot=0
 for arg in "$@"; do
   case $arg in
     -y) unattended=1 ;;
     --all) all=1 ;;
     --password-stdin) from_stdin=1 ;;
+    --exit-reboot) exit_reboot=1 ;;
     -h|--help) sed -n '2,21p' "$0"; exit 0 ;;
     *) red "Unknown argument: $arg"; exit 2 ;;
   esac
@@ -104,9 +106,13 @@ if (( all )); then
   exit 0
 fi
 
-read_password
-printf '%s\n' "$pw" | sudo -S -p '' /usr/bin/true 2>/dev/null || { red "sudo: wrong password."; exit 1; }
-unset pw
+used_password=0
+if ! sudo -n /usr/bin/true 2>/dev/null; then
+  read_password
+  printf '%s\n' "$pw" | sudo -S -p '' /usr/bin/true 2>/dev/null || { red "sudo: wrong password."; exit 1; }
+  unset pw
+  used_password=1
+fi
 
 keepalive_pid=""
 (
@@ -117,7 +123,7 @@ keepalive_pid=""
   done
 ) &
 keepalive_pid=$!
-trap '[[ -z $keepalive_pid ]] || kill "$keepalive_pid" 2>/dev/null; sudo -k' EXIT
+trap '[[ -z $keepalive_pid ]] || kill "$keepalive_pid" 2>/dev/null; (( used_password )) && sudo -k' EXIT
 
 status=0
 : >"$LOG"
@@ -152,7 +158,7 @@ if (( ${#orphans[@]} )); then
   fi
 fi
 
-if command -v mise >/dev/null; then
+if command -v mise >/dev/null && [[ -n $(mise ls 2>/dev/null) ]]; then
   # Same bypass of mise's release-age quarantine as the mup alias.
   MISE_MINIMUM_RELEASE_AGE=0 step "mise tools (mise up)" mise up || status=1
 fi
@@ -211,7 +217,7 @@ done
 
 if (( kernel_updated )); then
   yellow "Kernel updated: running $running_kernel is no longer installed."
-  if (( from_stdin )); then
+  if (( from_stdin || exit_reboot )); then
     (( status )) || status=3
   elif confirm "Reboot $(hostname) now?"; then
     sudo systemctl reboot

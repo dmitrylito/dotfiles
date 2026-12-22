@@ -470,6 +470,7 @@ class FleetApp(App[None]):
         Binding("R", "restart_selected", "Restart", show=False),
         Binding("v", "validate", "Validate", show=False),
         Binding("s", "sync", "Sync", show=False),
+        Binding("u", "update", "Update", show=False),
         Binding("d", "deploy", "Deploy", show=False),
         Binding("a", "auth", "Auth", show=False),
     ]
@@ -514,6 +515,7 @@ class FleetApp(App[None]):
             ("R", "restart"),
             ("v", "validate"),
             ("s", "sync"),
+            ("u", "update"),
             ("d", "deploy"),
             ("a", "auth"),
             ("r", "refresh"),
@@ -1034,6 +1036,16 @@ class FleetApp(App[None]):
 
     def action_sync(self) -> None:
         self._run_streamed("Sync chezmoi (DLCO-1/2/3)", [FLEET_BIN, "sync"], refresh_after=True)
+
+    def action_update(self) -> None:
+        self.push_screen(
+            ConfirmModal(
+                "Update Fleet Packages",
+                "Run `fleet update` (pacman -Syu, yay -Sua, mise, chezmoi) in parallel across DLCO-1, DLCO-2, and DLCO-3?",
+                "Update [y]",
+            ),
+            lambda ok: self._run_streamed("Update packages (DLCO-1/2/3)", [FLEET_BIN, "update"], refresh_after=True) if ok else None,
+        )
 
     def action_auth(self) -> None:
         if self._auth_unlocked:

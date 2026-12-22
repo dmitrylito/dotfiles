@@ -12,7 +12,8 @@ Usage:
   fleet logs <container-or-stack> [--host dlco-1|dlco-2|dlco-3] [--tail 100] [--follow]
   fleet vm <status|start|shutdown|reboot|autostart> [name=vspc] [--disable]
   fleet run [--timeout 60] <target> -- <cmd...>
-  fleet update [-y]
+  fleet update [--host dlco-1|dlco-2|dlco-3] [--reboot] [--include-local]
+  fleet reboot [--host dlco-1|dlco-2|dlco-3] [--include-local] [--force]
 
 Preconditions:
   - Tailscale / SSH connectivity to dlco-2 and dlco-3 (run locally on dlco-1)
@@ -1182,15 +1183,115 @@ def cmd_run(args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_update(args: argparse.Namespace) -> int:
-    exe = shutil.which("server-update") or str(Path.home() / ".local" / "bin" / "server-update")
-    if not Path(exe).is_file():
-        print(red("server-update not found in PATH or ~/.local/bin/server-update"), file=sys.stderr)
+def _agent_env() -> dict[str, str]:
+    env = os.environ.copy()
+    runtime_dir = env.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    sock = Path(runtime_dir) / "ssh-agent.socket"
+    if sock.is_socket():
+        env["SSH_AUTH_SOCK"] = str(sock)
+    return env
+
+
+def _update_single_host(host: str, print_lock: threading.Lock, env: dict[str, str]) -> int:
+    if NODES[host]["local"]:
+        exe = shutil.which("server-update") or str(Path.home() / ".local" / "bin" / "server-update")
+        cmd = [exe, "-y", "--exit-reboot"]
+    else:
+        remote = "command -v server-update >/dev/null || chezmoi-autoupdate --sync; server-update -y --exit-reboot"
+        cmd = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", host, remote]
+
+    try:
+        proc = subprocess.Popen(
+            cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            bufsize=1,
+            env=env,
+        )
+    except OSError as exc:
+        with print_lock:
+            print(f"{red(f'[{host}]')} {exc}", file=sys.stderr, flush=True)
         return 127
-    cmd = [exe, "--all"]
-    if args.yes:
-        cmd.append("-y")
-    os.execv(exe, cmd)
+
+    assert proc.stdout is not None
+    tag = cyan(f"[{host}]")
+    for line in proc.stdout:
+        with print_lock:
+            print(f"{tag} {line}", end="", flush=True)
+    return proc.wait()
+
+
+def cmd_update(args: argparse.Namespace) -> int:
+    if cmd_auth(argparse.Namespace(action="ensure", ttl="15m")) != 0:
+        print(red("Fleet sudo auth required to run updates."), file=sys.stderr)
+        return 1
+
+    hosts = [args.host] if args.host else list(NODE_ORDER)
+    env = _agent_env()
+    print_lock = threading.Lock()
+    results: dict[str, int] = {}
+
+    print(bold(f"Updating packages in parallel across: {', '.join(hosts)}"))
+    with ThreadPoolExecutor(max_workers=len(hosts)) as pool:
+        futs = {pool.submit(_update_single_host, h, print_lock, env): h for h in hosts}
+        for fut in as_completed(futs):
+            h = futs[fut]
+            results[h] = fut.result()
+
+    failed = [h for h in hosts if results[h] not in (0, 3)]
+    reboot_needed = [h for h in hosts if results[h] == 3]
+
+    print()
+    for h in hosts:
+        rc = results[h]
+        if rc == 0:
+            print(f"  {green('✓')} {h}: up to date")
+        elif rc == 3:
+            print(f"  {yellow('↻')} {h}: updated (kernel reboot needed)")
+        else:
+            print(f"  {red('✗')} {h}: failed (exit {rc}, see ~/.cache/server-update.log)")
+
+    if failed:
+        return 1
+
+    if reboot_needed:
+        if args.reboot:
+            print()
+            return cmd_reboot(
+                argparse.Namespace(
+                    host=args.host,
+                    include_local=args.include_local,
+                    force=False,
+                )
+            )
+        print(dim(f"\nKernel reboot needed on: {', '.join(reboot_needed)}"))
+        print(dim("Run `fleet reboot` (or `fleet reboot --include-local` to also schedule dlco-1 last)."))
+    return 0
+
+
+def cmd_reboot(args: argparse.Namespace) -> int:
+    playbook = INFRA_DIR / "ansible" / "playbooks" / "rolling-reboot.yml"
+    if not playbook.is_file():
+        print(red(f"Rolling reboot playbook not found: {playbook}"), file=sys.stderr)
+        return 127
+
+    if cmd_auth(argparse.Namespace(action="ensure", ttl="15m")) != 0:
+        print(red("Fleet sudo auth required for rolling reboot."), file=sys.stderr)
+        return 1
+
+    cmd = ["ansible-playbook", str(playbook), "-e", "confirm_reboot=true"]
+    if args.include_local:
+        cmd.extend(["-e", "include_local=true"])
+    if args.force:
+        cmd.extend(["-e", "force_reboot=true"])
+    if args.host:
+        cmd.extend(["--limit", args.host])
+        if args.host == "dlco-1" and not args.include_local:
+            cmd.extend(["-e", "include_local=true"])
+
+    env = _agent_env()
+    return subprocess.run(cmd, cwd=str(INFRA_DIR / "ansible"), env=env, check=False).returncode
 
 
 def cmd_auth(args: argparse.Namespace) -> int:
@@ -1305,9 +1406,18 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("cmd", nargs=argparse.REMAINDER, help="Command to execute (after --)")
     p_run.set_defaults(func=cmd_run)
 
-    p_upd = sub.add_parser("update", help="Run server-update --all across the fleet")
-    p_upd.add_argument("-y", "--yes", action="store_true", help="Non-interactive mode")
+    p_upd = sub.add_parser("update", help="Update packages in parallel across the fleet via fleet auth")
+    p_upd.add_argument("--host", choices=NODE_ORDER, help="Target a single host")
+    p_upd.add_argument("--reboot", action="store_true", help="Run safe staggered rolling reboot if any kernel updated")
+    p_upd.add_argument("--include-local", action="store_true", help="Include dlco-1 last when chaining --reboot")
+    p_upd.add_argument("-y", "--yes", action="store_true", help="Accepted for backwards compatibility (always non-interactive)")
     p_upd.set_defaults(func=cmd_update)
+
+    p_reb = sub.add_parser("reboot", help="Safe staggered rolling kernel reboot (dlco-2 -> dlco-3 -> dlco-1)")
+    p_reb.add_argument("--host", choices=NODE_ORDER, help="Limit reboot to a single host")
+    p_reb.add_argument("--include-local", action="store_true", help="Also schedule dlco-1 reboot after remote nodes finish")
+    p_reb.add_argument("--force", action="store_true", help="Reboot even if running kernel already matches linux-lts")
+    p_reb.set_defaults(func=cmd_reboot)
 
     p_tui = sub.add_parser("tui", help="Launch interactive fleet TUI")
     p_tui.set_defaults(func=cmd_tui)
