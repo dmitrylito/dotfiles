@@ -9,7 +9,13 @@
 # sync-media-homepage.sh places the output under the group.
 set -euo pipefail
 category=$1
-caddyfile=${2:-$HOME/docker-appdata/caddy/Caddyfile}
+if [[ -n ${2:-} ]]; then
+    caddyfile=$2
+elif [[ -r $HOME/komodo/stacks/caddy-dlco3/shared/caddy/Caddyfile ]]; then
+    caddyfile=$HOME/komodo/stacks/caddy-dlco3/shared/caddy/Caddyfile
+else
+    caddyfile=$HOME/docker-appdata/caddy/Caddyfile
+fi
 awk -v want="$category" '
 function icon(name) {
     if (name in icons) return icons[name]

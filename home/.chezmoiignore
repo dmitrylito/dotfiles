@@ -247,11 +247,6 @@ docker-appdata/
 .config/systemd/user/cer-production-watch.timer
 {{ end }}
 
-# The Caddy + keepalived reverse-proxy stack runs only on the three VIP nodes.
-{{ if not (has .chezmoi.hostname (list "DLCO-1" "DLCO-2" "DLCO-3")) }}
-docker-appdata/caddy/
-{{ end }}
-
 {{ if or (ne $profile "server") (ne .chezmoi.hostname "DLCO-1") }}
 .config/secrets/gluetun.env
 .config/systemd/user/minecraft-save.service
