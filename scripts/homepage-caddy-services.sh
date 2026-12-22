@@ -46,6 +46,7 @@ BEGIN {
     fav["plex"] = 1; fav["seerr"] = 2; fav["ha"] = 3; fav["fcbot"] = 4; fav["cer"] = 5
     rank["plex"] = 1; rank["seerr"] = 2; rank["ha"] = 1; rank["fcbot"] = 1; rank["cer"] = 1; rank["cer-staging"] = 2
     paths["cer"] = "/admin"; paths["cer-staging"] = "/admin"; paths["fcbot"] = "/admin/"
+    paths["platform-db"] = "/health"; paths["whisperx"] = "/health"
 }
 /^\*\.dlco\.us \{/ || /^\*\.init\.dlco\.us \{/ { inblock = 1; next }
 /^\}/ { inblock = 0; next }
