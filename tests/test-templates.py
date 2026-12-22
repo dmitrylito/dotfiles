@@ -22,7 +22,7 @@ ENCRYPTED_FIXTURES = {
     "home/.secrets.yaml.age": "".join(
         f"{group}:\n  VALIDATION_ONLY: '1'\n"
         + ("  GITHUB_PERSONAL_ACCESS_TOKEN: validation-only-token\n  OPS_CENTER_MCP_API_KEY: validation-only-ops-token\n" if group == "shared" else "")
-        for group in ("shared", "omada-mcp", "gluetun", "caddy", "fc-api")
+        for group in ("shared", "omada-mcp", "adguard", "gluetun", "caddy", "fc-api")
     ),
     "secrets/moshi-pairing-token.age": "validation-only-token\n",
     "secrets/window-time-chrome-extension.pem.age": "validation-only-key\n",
@@ -120,9 +120,9 @@ def validate_case(profile, work, hostname, staged, scratch, base_env, age):
         assert ("switch:on:Lid Switch" in bindings) != apple, label
         assert ("scale = 1 })" in state[".config/hypr/chezmoi.lua"]["contents"]) != apple, label
         if not debug:
-            for target in (".config/voxtype/config.toml", ".config/systemd/user/dotoold.service",
-                           ".config/systemd/user/autoframe.service"):
+            for target in (".config/voxtype/config.toml", ".config/systemd/user/dotoold.service"):
                 assert (target in state) != apple, f"{label}: {target}"
+            assert (".config/systemd/user/autoframe.service" in state) == (hostname in ("DLCO-Home", "fcoffice")), f"{label}: autoframe"
         sleep_script = run(
             command + ["execute-template"], env, home,
             (staged / "home/.chezmoiscripts/run_onchange_after_executable_ensure-never-sleep.sh.tmpl").read_text(),
