@@ -326,11 +326,14 @@
         upgrade: true
       when: p == 'server'
 
+    # --ask=4 (ALPM_QUESTION_CONFLICT_PKG) lets pacman confirm package
+    # replacements like vi -> ex-vi-compat under --noconfirm.
     - name: Install missing native packages ({{ pacman_missing | default([]) | join(', ') }})
       community.general.pacman:
         name: "{{ pacman_missing }}"
         state: present
         update_cache: true
+        extra_args: --ask=4
       when: pacman_missing | default([]) | length > 0
 
     # Install missing AUR packages independently so one broken PKGBUILD or
@@ -508,12 +511,52 @@
 
     # Intersected with the installed set first: `state: absent` against an
     # already-clean list still pays the module's full ~350ms inventory build to
-    # discover there is nothing to remove.
-    - name: Remove unwanted packages ({{ removed_present | default([]) | join(', ') }})
-      community.general.pacman:
-        name: "{{ removed_present }}"
-        state: absent
+    # discover there is nothing to remove. Filter out packages still required
+    # by kept packages (e.g. foot required by superwhisper-bin) so one
+    # dependency does not abort the whole transaction.
+    - name: Remove unwanted packages
       when: removed_present | default([]) | length > 0
+      block:
+        - name: Filter unwanted packages still required by kept packages
+          ansible.builtin.command:
+            argv: "{{ ['python3', '-c', filter_script] + removed_present }}"
+          vars:
+            filter_script: |
+              import json, subprocess, sys
+              pkgs = sys.argv[1:]
+              out = subprocess.check_output(
+                  ["pacman", "-Qi", "--"] + pkgs, text=True, env={"LC_ALL": "C"}
+              )
+              req_by, cur = {}, None
+              for line in out.splitlines():
+                  if line.startswith("Name            :"):
+                      cur = line.split(":", 1)[1].strip()
+                  elif line.startswith("Required By     :") and cur is not None:
+                      val = line.split(":", 1)[1].strip()
+                      req_by[cur] = [] if val == "None" else val.split()
+              keep = set(pkgs)
+              while True:
+                  blocked = {p for p in keep if any(d not in keep for d in req_by.get(p, []))}
+                  if not blocked:
+                      break
+                  keep -= blocked
+              skipped = {p: [d for d in req_by.get(p, []) if d not in keep] for p in sorted(set(pkgs) - keep)}
+              print(json.dumps({"removable": sorted(keep), "blocked": skipped}))
+          register: removal_filter
+          changed_when: false
+          check_mode: false
+
+        - name: Report unwanted packages retained for installed dependents
+          ansible.builtin.debug:
+            msg: "Skipping removal of {{ item.key }} (required by {{ item.value | join(', ') }})"
+          loop: "{{ ((removal_filter.stdout | default('{}') | from_json).blocked | default({})) | dict2items }}"
+          when: ((removal_filter.stdout | default('{}') | from_json).blocked | default({})) | length > 0
+
+        - name: Remove unwanted packages ({{ ((removal_filter.stdout | default('{}') | from_json).removable | default([])) | join(', ') }})
+          community.general.pacman:
+            name: "{{ (removal_filter.stdout | from_json).removable }}"
+            state: absent
+          when: ((removal_filter.stdout | default('{}') | from_json).removable | default([])) | length > 0
 
     # Every server boots Limine into the linux-lts UKI; the UKI embeds
     # /etc/kernel/cmdline and microcode (mkinitcpio `microcode` hook). The old

@@ -2,7 +2,6 @@ discordupdater
 dotnet-runtime-bin
 dotool
 etcher-bin
-fcitx5-table-extra
 google-cloud-cli-gsutil
 lazycron-bin
 nvtop
