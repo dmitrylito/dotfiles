@@ -22,6 +22,7 @@ ENCRYPTED_FIXTURES = {
     "home/.secrets.yaml.age": "".join(
         f"{group}:\n  VALIDATION_ONLY: '1'\n"
         + ("  GITHUB_PERSONAL_ACCESS_TOKEN: validation-only-token\n  OPS_CENTER_MCP_API_KEY: validation-only-ops-token\n" if group == "shared" else "")
+        + ("  USERNAME: validation-only-user\n  PASSWORD: validation-only-pass\n" if group == "adguard" else "")
         for group in ("shared", "omada-mcp", "adguard", "gluetun", "caddy", "fc-api")
     ),
     "secrets/moshi-pairing-token.age": "validation-only-token\n",
@@ -130,8 +131,11 @@ def validate_case(profile, work, hostname, staged, scratch, base_env, age):
             assert (".config/systemd/user/autoframe.service" in state) == (hostname in ("DLCO-Home", "fcoffice")), f"{label}: autoframe"
     assert (".config/systemd/user/cer-production-watch.service" in state) == (profile == "server" and hostname == "DLCO-3"), f"{label}: production service routing"
     assert (".config/secrets/github-mcp.env" in state) == (profile == "server"), label
+    assert (".config/secrets/adguard.env" in state) == (profile == "server"), label
     if profile == "server":
         assert state[".config/secrets/github-mcp.env"]["contents"].strip() == "GITHUB_PERSONAL_ACCESS_TOKEN=validation-only-token", label
+        adguard_env = state[".config/secrets/adguard.env"]["contents"]
+        assert "USERNAME=validation-only-user" in adguard_env and "ORIGIN_PASSWORD=validation-only-pass" in adguard_env and "<no value>" not in adguard_env, label
     assert ("ROCR_VISIBLE_DEVICES=0" in state[".zshenv"]["contents"]) == (profile == "omarchy" and hostname == "fcoffice"), label
     for unit in ("minecraft-save.service", "minecraft-save.timer", "timers.target.wants/minecraft-save.timer"):
         assert (f".config/systemd/user/{unit}" in state) == (profile == "server" and hostname == "DLCO-1"), f"{label}: {unit}"
