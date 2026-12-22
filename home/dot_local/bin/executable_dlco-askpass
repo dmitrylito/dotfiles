@@ -24,8 +24,24 @@ if [[ -r "$state_file" ]]; then
   done < "$state_file"
 fi
 
+# Never route desktop askpass popups to headless fleet servers (e.g. DLCO-3 SSHFS reconnects);
+# fall back to the active Herdr SSH client IP resolved via Tailscale.
+case "${client_host,,}" in
+  ""|dlco-1|dlco-2|dlco-3)
+    client_host=""
+    if command -v tailscale >/dev/null 2>&1; then
+      herdr_ip=$(pgrep -af 'be-child ssh .*herdr-core' 2>/dev/null \
+        | grep -oP 'remote-ip=\K[0-9.]+' | head -n 1 || true)
+      if [[ -n "$herdr_ip" ]]; then
+        client_host=$(tailscale whois "$herdr_ip" 2>/dev/null \
+          | sed -n 's/^ *Name: *\([^.]*\).*/\1/p' | head -n 1 || true)
+      fi
+    fi
+    ;;
+esac
+
 if [[ -z "$client_host" ]]; then
-  echo "dlco-askpass: no connected client host in $state_file" >&2
+  echo "dlco-askpass: no desktop/laptop client host found (state=$state_file)" >&2
   exit 1
 fi
 

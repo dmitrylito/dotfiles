@@ -44,9 +44,16 @@ if [[ -n "${SSH_CONNECTION:-}" ]]; then
     if (( ${+commands[tailscale]} )); then
       _ssh_host="$(tailscale whois "$_ssh_ip" 2>/dev/null | sed -n 's/^ *Name: *\([^.]*\).*/\1/p' | head -1)"
     fi
-    mkdir -p "${_ssh_client_file:h}"
-    print -r -- "SSH_CLIENT_IP=$_ssh_ip"$'\n'"SSH_CLIENT_HOST=${_ssh_host:-$_ssh_ip}" >| "$_ssh_client_file.$$" \
-      && mv -f "$_ssh_client_file.$$" "$_ssh_client_file"
+    # Ignore server-to-server SSH (e.g. DLCO-3 SSHFS media-downloads.service) so
+    # SSH_CLIENT_HOST keeps pointing at Dmitry's actual desktop/laptop client.
+    case "${_ssh_host:l}" in
+      dlco-1|dlco-2|dlco-3) ;;
+      *)
+        mkdir -p "${_ssh_client_file:h}"
+        print -r -- "SSH_CLIENT_IP=$_ssh_ip"$'\n'"SSH_CLIENT_HOST=${_ssh_host:-$_ssh_ip}" >| "$_ssh_client_file.$$" \
+          && mv -f "$_ssh_client_file.$$" "$_ssh_client_file"
+        ;;
+    esac
   fi
   unset _ssh_ip _ssh_host
 fi
