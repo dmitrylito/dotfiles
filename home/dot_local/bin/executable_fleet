@@ -77,6 +77,10 @@ def red(text: str) -> str:
     return _c("31", text)
 
 
+def cyan(text: str) -> str:
+    return _c("36", text)
+
+
 def bold(text: str) -> str:
     return _c("1", text)
 
@@ -1198,7 +1202,15 @@ def _update_single_host(host: str, print_lock: threading.Lock, env: dict[str, st
         cmd = [exe, "-y", "--exit-reboot"]
     else:
         remote = "command -v server-update >/dev/null || chezmoi-autoupdate --sync; server-update -y --exit-reboot"
-        cmd = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", host, remote]
+        cmd = [
+            "ssh",
+            "-o", "BatchMode=yes",
+            "-o", "ConnectTimeout=5",
+            "-o", "ControlMaster=no",
+            "-o", "ForwardAgent=yes",
+            host,
+            remote,
+        ]
 
     try:
         proc = subprocess.Popen(
@@ -1271,7 +1283,7 @@ def cmd_update(args: argparse.Namespace) -> int:
 
 
 def cmd_reboot(args: argparse.Namespace) -> int:
-    playbook = INFRA_DIR / "ansible" / "playbooks" / "rolling-reboot.yml"
+    playbook = DLCO_INFRA_DIR / "ansible" / "playbooks" / "rolling-reboot.yml"
     if not playbook.is_file():
         print(red(f"Rolling reboot playbook not found: {playbook}"), file=sys.stderr)
         return 127
@@ -1291,7 +1303,7 @@ def cmd_reboot(args: argparse.Namespace) -> int:
             cmd.extend(["-e", "include_local=true"])
 
     env = _agent_env()
-    return subprocess.run(cmd, cwd=str(INFRA_DIR / "ansible"), env=env, check=False).returncode
+    return subprocess.run(cmd, cwd=str(DLCO_INFRA_DIR / "ansible"), env=env, check=False).returncode
 
 
 def cmd_auth(args: argparse.Namespace) -> int:
