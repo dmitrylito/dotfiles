@@ -1,8 +1,9 @@
 # DLCO Homelab Architecture
 
 Canonical fleet overview for the three headless Arch servers (`DLCO-1`, `DLCO-2`,
-`DLCO-3`). Last verified 2026-12-21 after migrating all Podman/Quadlet workloads
-to Docker Compose managed by Komodo GitOps (`dmitrylito/dlco-infra`).
+`DLCO-3`). Last verified 2026-12-22 after enabling 3-manager Docker Swarm
+(`dlco-swarm`) and migrating `cer-prod` to 3-node HA Postgres (Patroni + etcd +
+HAProxy) + Swarm managed by Komodo GitOps (`dmitrylito/dlco-infra`).
 
 Deeper component docs:
 - Media split & cross-host mounts: `docs/media-host-split.md`
@@ -14,8 +15,9 @@ Deeper component docs:
 
 All three nodes run Arch Linux (`server` chezmoi profile), boot the `linux-lts`
 UKI through Limine (`scripts/server-limine.sh`), use wired Ethernet with Wi-Fi
-radios disabled, run Docker-only containers with Komodo Periphery (`--user`
-systemd), and run identical Caddy + `cloudflared` + Keepalived edge stacks.
+radios disabled, run Docker-only containers (3-manager Docker Swarm `dlco-swarm`
+plus standalone Compose stacks) with Komodo Periphery (`--user` systemd), and
+run identical Caddy + `cloudflared` + Keepalived edge stacks.
 
 | Host | LAN IP | Tailscale IP | Role | Hardware | Storage |
 |---|---|---|---|---|---|
@@ -57,14 +59,19 @@ across all nodes 2026-12-21.
   `DLCO-2`, and `DLCO-3`, connecting outbound to Core with pinned Ed25519 +
   post-quantum keys.
 - **Deploy workflow:** Infrastructure Compose stacks live in private repo
-  `dmitrylito/dlco-infra` (`hosts/dlco-{1,2,3}/<stack>/compose.yaml` + `shared/caddy/`).
-  Pushing to `prod` fires a single GitHub webhook into the `deploy-dlco-infra`
-  Procedure:
+  `dmitrylito/dlco-infra` (`hosts/dlco-{1,2,3}/<stack>/compose.yaml`,
+  `shared/caddy/`, `shared/cer-pg/`, `shared/cer-prod/`). Pushing to `prod`
+  fires a single GitHub webhook into the `deploy-dlco-infra` Procedure:
   1. `BatchDeployStackIfChanged` for all `dlco-infra`-tagged stacks
   2. Sequential validated Caddy rollout (`caddy-dlco2` → `caddy-dlco1` → `caddy-dlco3`)
-- **Secrets:** Host `.env` files stay in chezmoi's `.secrets.yaml.age`, rendered
-  to `~/.config/secrets/*.env` (`caddy.env`, `adguard.env`, `gluetun.env`, etc.)
-  and referenced via `env_file:`.
+  3. Sequential HA Postgres rollout (`cer-pg-dlco2` → `cer-pg-dlco1` → `cer-pg-dlco3`)
+- **Docker Swarm (`dlco-swarm`):** 3-manager Swarm across `DLCO-3`, `DLCO-1`,
+  and `DLCO-2` registered as a Komodo Swarm resource. Currently hosts `cer-prod`
+  using `host` networking (avoids VXLAN kernel-module breakage after Arch
+  `linux-lts` upgrades prior to reboot).
+- **Secrets:** Komodo encrypted Variables (`[[...]]`) for Komodo-managed stacks;
+  host `.env` files stay in chezmoi's `.secrets.yaml.age`, rendered to
+  `~/.config/secrets/*.env`.
 
 ## Service placement
 
@@ -72,6 +79,7 @@ across all nodes 2026-12-21.
 
 - **Komodo-managed stacks (`dlco-infra`):**
   - `caddy-dlco1`: Caddy + `cloudflared` + `keepalived` (VIP priority 100).
+  - `cer-pg-dlco1`: 3-node HA Postgres 16 (`etcd` v3.5.17 `:2379/:2380` + Patroni 5.0.0 `:5434/:8008` + local HAProxy `127.0.0.1:5435`).
   - `plex` (`:32400`, Intel iGPU Quick Sync via `/dev/dri`, `/dev/shm` transcode).
   - `sonarr` (`:8989`), `radarr` (`:7878`).
   - `downloads`: `gluetun` (ProtonVPN New York WireGuard + dynamic port forward sync)
@@ -99,6 +107,7 @@ across all nodes 2026-12-21.
   (`06:00`), and Realtek NVMe (`09:00`).
 - **Komodo-managed stacks (`dlco-infra`):**
   - `caddy-dlco2`: Caddy + `cloudflared` + `keepalived` (VIP priority 50).
+  - `cer-pg-dlco2`: 3-node HA Postgres 16 (`etcd` + Patroni + local HAProxy `127.0.0.1:5435`).
   - `adguard-dlco2`: secondary **AdGuard Home** (`192.168.0.12:53`, `[::]:53`,
     Web UI `:3008`; firewalld `dns` + `3008/tcp`) + `adguardhome-sync` (syncs
     from `DLCO-3` `192.168.0.13:3008` every 15 min using `~/.config/secrets/adguard.env`).
@@ -111,6 +120,7 @@ across all nodes 2026-12-21.
   - `komodo` (`/data/docker-appdata/komodo/`): Komodo Core (`:9120`), FerretDB, Postgres DocumentDB.
 - **Komodo-managed stacks (`dlco-infra`, appdata under `/data/docker-appdata/`):**
   - `caddy-dlco3`: Caddy + `cloudflared` + `keepalived` (VIP priority 150).
+  - `cer-pg-dlco3`: 3-node HA Postgres 16 (`etcd` + Patroni + local HAProxy `127.0.0.1:5435`).
   - `omada-controller` (`mbentley/omada-controller:6`, `network_mode: host`):
     reaches LAN as `192.168.0.2` via NetworkManager `macvlan` `omada0@eno1`
     (`PORTAL_HTTP_PORT=8089`, `WEB_CONFIG_OVERRIDE=true`; firewalld ports
@@ -124,8 +134,11 @@ across all nodes 2026-12-21.
   - `homepage` (`:3000`), `seerr` (`:5055`), `prowlarr` (`:9696`), `flaresolverr` (`:8191`),
     `audiobookshelf` (`:13378`), `calibre-web` (`:8084` → `:8083`), `shelfmark` (`:8085`,
     with host `media-downloads.service` read-only SSHFS mount of DLCO-1 `/scratch/downloads`).
-- **Production apps (Docker Compose in their own repos):**
-  - `cer-prod` (`~/.local/state/cer-production/releases/...`): `:18000` + worker + postgres.
+- **Production apps:**
+  - `cer-prod` (**Komodo Swarm stack** on `dlco-swarm`, `shared/cer-prod/compose.yaml` in `dlco-infra`):
+    `cer-prod_backend` (`mode: global`, 3/3 across `DLCO-1/2/3` on `:18000`, active-health-checked by Caddy) +
+    `cer-prod_worker` (`replicas: 1` `qcluster`, self-healing across nodes), backed by `cer-pg` Patroni HA via each host's `127.0.0.1:5435` HAProxy.
+    Nightly Google Drive DB dump runs via `cer-production-dump.timer` on `DLCO-3` against the live Patroni leader.
   - `cdl-webapp` (`~/Projects/cdl-webapp/`): `:18200`.
   - `vsl-supabase` (`~/vsl-supabase/`): `:18100`.
 - **Host services:** `periphery.service`, `media-downloads.service` (SSHFS), Cockpit (`:9090`).
