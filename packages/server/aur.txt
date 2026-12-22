@@ -4,7 +4,5 @@ carapace-bin
 cockpit-caddy
 cockpit-compose
 cockpit-sensors
-gogcli
-pacsea-bin
 pam_ssh_agent_auth
 yay-bin

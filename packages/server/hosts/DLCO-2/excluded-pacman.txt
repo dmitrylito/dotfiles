@@ -1,2 +1,0 @@
-nvidia-container-toolkit
-nvidia-open-lts

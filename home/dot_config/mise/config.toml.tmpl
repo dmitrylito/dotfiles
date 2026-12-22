@@ -6,6 +6,9 @@ claude = "latest"
 codex = "latest"
 gh = "latest"
 node = "26"
+{{- else if and (eq (.profile | lower) "server") (ne .chezmoi.hostname "DLCO-1") -}}
+# Headless worker servers (DLCO-2, DLCO-3) carry no dev or AI runtimes;
+# DLCO-1 is the portal and dev/AI host.
 {{- else -}}
 agy = "latest"
 bun = "latest"

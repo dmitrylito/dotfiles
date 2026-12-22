@@ -103,7 +103,10 @@ def validate_case(profile, work, hostname, staged, scratch, base_env, age):
     plugins = state[".zshrc"]["contents"].split("plugins=(", 1)[1].split(")", 1)[0].split()
     assert ("archlinux" in plugins) == (profile != "mac"), label
     tools = tomllib.loads(state[".config/mise/config.toml"]["contents"])["tools"]
-    assert ("agy" in tools) == (not debug) and ("codex" in tools) == (profile != "server"), label
+    if profile == "server" and hostname != "DLCO-1":
+        assert tools == {}, label
+    else:
+        assert ("agy" in tools) == (not debug) and ("codex" in tools) == (profile != "server"), label
     if debug:
         for target in (".config/systemd/user/moshi-transcript-repair.service", ".config/voxtype/config.toml",
                        ".config/opencode/opencode.json", ".config/chromium/NativeMessagingHosts/dev.dmitrylito.window_time.json",

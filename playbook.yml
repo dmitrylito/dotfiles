@@ -38,7 +38,6 @@
       - fzf
       - bat
       - eza
-      - lazygit
 
     # Paths to Mac-specific auto-generated lists
     mac_brew_file: "{{ chezmoi_source_dir }}/packages/mac/brew.txt"
