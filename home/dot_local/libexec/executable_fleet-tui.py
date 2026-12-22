@@ -7,6 +7,12 @@
 # ///
 """fleet-tui — Streamlined split-pane TUI cockpit for the DLCO fleet (DLCO-1/2/3).
 
+Groups containers into expandable Compose/Swarm stacks and distinguishes:
+  - running (green)
+  - completed Exited(0) one-shot / old Swarm tasks (dim checkmark, not an error)
+  - cleanly stopped stacks (dim circle, not an error)
+  - real issues: unhealthy, restarting, dead, or Exited(non-zero) (red)
+
 Usage:
   fleet          (no arguments on an interactive TTY)
   fleet tui
@@ -25,6 +31,7 @@ from datetime import datetime
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 from typing import Any
@@ -40,6 +47,7 @@ from textual.widgets import Button, DataTable, Input, RichLog, Static
 FLEET_BIN = shutil.which("fleet") or str(Path.home() / ".local" / "bin" / "fleet")
 NODES = ("dlco-1", "dlco-2", "dlco-3")
 DOCKER_CONTEXTS = {"dlco-1": None, "dlco-2": "dlco-2", "dlco-3": "dlco-3"}
+EXITED_CODE_RE = re.compile(r"Exited \((\d+)\)")
 
 
 def _fmt_uptime(seconds: float | None) -> str:
@@ -76,11 +84,43 @@ def _short_status(status: str) -> str:
         (" week", "w"),
         (" months", "mo"),
         (" month", "mo"),
+        (" ago", ""),
         ("Up ", "up "),
-        ("Exited ", "exit "),
     ):
         s = s.replace(old, new)
     return s
+
+
+def _classify_container(state: str, status: str) -> tuple[str, int | None]:
+    """Return (kind, exit_code) where kind is running|issue|exited_ok|stopped|paused."""
+    st = state.lower()
+    if st == "running":
+        if "(unhealthy)" in status.lower():
+            return "issue", None
+        return "running", None
+    if st in ("restarting", "dead", "error"):
+        return "issue", None
+    if st == "paused":
+        return "paused", None
+    if st == "created":
+        return "stopped", None
+    if st == "exited":
+        m = EXITED_CODE_RE.search(status)
+        code = int(m.group(1)) if m else 1
+        return ("exited_ok", 0) if code == 0 else ("issue", code)
+    return "stopped", None
+
+
+def _short_container_name(name: str, stack: str, is_swarm: bool) -> str:
+    if is_swarm and "." in name:
+        parts = name.split(".")
+        if len(parts) >= 3:
+            service = parts[0].removeprefix(f"{stack}_")
+            return f"{service} [{parts[-1][:7]}]"
+    prefix = f"{stack}-"
+    if stack != "(standalone)" and name.startswith(prefix) and len(name) > len(prefix):
+        return name[len(prefix):]
+    return name
 
 
 def _fetch_fleet_status() -> dict[str, Any]:
@@ -116,35 +156,116 @@ def _fetch_auth_unlocked() -> bool:
         return False
 
 
-def _fetch_host_containers(host: str) -> list[dict[str, str]]:
+def _fetch_host_containers(host: str) -> list[dict[str, Any]]:
     cmd = ["docker"]
     ctx = DOCKER_CONTEXTS[host]
     if ctx:
         cmd.extend(["--context", ctx])
-    cmd.extend(["ps", "-a", "--format", "{{.Names}}\t{{.State}}\t{{.Status}}\t{{.Image}}"])
+    fmt = '{{.Label "com.docker.compose.project"}}\t{{.Label "com.docker.stack.namespace"}}\t{{.Names}}\t{{.State}}\t{{.Status}}\t{{.Image}}'
+    cmd.extend(["ps", "-a", "--format", fmt])
     try:
         proc = subprocess.run(cmd, capture_output=True, text=True, timeout=12)
         if proc.returncode != 0:
-            return [{"host": host, "name": "<error>", "state": "error", "status": proc.stderr.strip()[:40], "image": ""}]
-        rows = []
+            return [{
+                "host": host,
+                "stack": "<docker-error>",
+                "is_swarm": False,
+                "name": "<error>",
+                "state": "error",
+                "status": proc.stderr.strip()[:40],
+                "image": "",
+                "kind": "issue",
+                "exit_code": None,
+            }]
+        rows: list[dict[str, Any]] = []
         for line in proc.stdout.splitlines():
             parts = line.split("\t")
-            if len(parts) == 4:
-                rows.append({"host": host, "name": parts[0], "state": parts[1], "status": parts[2], "image": parts[3]})
-        rows.sort(key=lambda r: (0 if r["state"] != "running" else 1, r["name"]))
+            if len(parts) != 6:
+                continue
+            compose_proj, swarm_ns, name, state, status, image = parts
+            is_swarm = bool(swarm_ns and not compose_proj)
+            stack = compose_proj or swarm_ns or "(standalone)"
+            kind, code = _classify_container(state, status)
+            rows.append({
+                "host": host,
+                "stack": stack,
+                "is_swarm": is_swarm,
+                "name": name,
+                "state": state,
+                "status": status,
+                "image": image,
+                "kind": kind,
+                "exit_code": code,
+            })
         return rows
     except Exception as exc:
-        return [{"host": host, "name": "<timeout>", "state": "error", "status": str(exc)[:40], "image": ""}]
+        return [{
+            "host": host,
+            "stack": "<docker-timeout>",
+            "is_swarm": False,
+            "name": "<timeout>",
+            "state": "error",
+            "status": str(exc)[:40],
+            "image": "",
+            "kind": "issue",
+            "exit_code": None,
+        }]
 
 
-def _fetch_all_containers() -> list[dict[str, str]]:
-    results: list[dict[str, str]] = []
+def _fetch_all_stacks() -> list[dict[str, Any]]:
+    all_ctrs: list[dict[str, Any]] = []
     with ThreadPoolExecutor(max_workers=len(NODES)) as pool:
         futs = {pool.submit(_fetch_host_containers, h): h for h in NODES}
         by_host = {futs[f]: f.result() for f in futs}
     for h in NODES:
-        results.extend(by_host[h])
-    return results
+        all_ctrs.extend(by_host[h])
+
+    grouped: dict[tuple[str, str], dict[str, Any]] = {}
+    for c in all_ctrs:
+        key = (c["host"], c["stack"])
+        entry = grouped.get(key)
+        if entry is None:
+            entry = {
+                "id": f"{c['host']}:{c['stack']}",
+                "host": c["host"],
+                "stack": c["stack"],
+                "is_swarm": c["is_swarm"],
+                "containers": [],
+            }
+            grouped[key] = entry
+        entry["containers"].append(c)
+
+    stacks: list[dict[str, Any]] = []
+    kind_order = {"issue": 0, "running": 1, "paused": 2, "exited_ok": 3, "stopped": 4}
+    for entry in grouped.values():
+        ctrs = entry["containers"]
+        ctrs.sort(key=lambda c: (kind_order.get(c["kind"], 9), c["name"]))
+        running = sum(1 for c in ctrs if c["kind"] == "running")
+        issues = sum(1 for c in ctrs if c["kind"] == "issue")
+        exited_ok = sum(1 for c in ctrs if c["kind"] == "exited_ok")
+        stopped = sum(1 for c in ctrs if c["kind"] in ("stopped", "paused"))
+
+        if issues > 0:
+            stack_state = "issue"
+            sort_bucket = 0
+        elif running > 0:
+            stack_state = "running"
+            sort_bucket = 1
+        else:
+            stack_state = "stopped"
+            sort_bucket = 2
+
+        entry["running"] = running
+        entry["issues"] = issues
+        entry["exited_ok"] = exited_ok
+        entry["stopped"] = stopped
+        entry["stack_state"] = stack_state
+        entry["sort_bucket"] = sort_bucket
+        stacks.append(entry)
+
+    host_rank = {h: i for i, h in enumerate(NODES)}
+    stacks.sort(key=lambda s: (s["sort_bucket"], host_rank.get(s["host"], 9), s["stack"]))
+    return stacks
 
 
 class ConfirmModal(ModalScreen[bool]):
@@ -267,7 +388,7 @@ class FleetApp(App[None]):
     }
     #left-pane {
         width: 44%;
-        min-width: 38;
+        min-width: 40;
         height: 1fr;
         border: round #3b4261;
         background: transparent;
@@ -288,17 +409,17 @@ class FleetApp(App[None]):
     #search-input.visible {
         display: block;
     }
-    #containers-table {
+    #stacks-table {
         height: 1fr;
         background: transparent;
         scrollbar-size: 1 1;
     }
-    #containers-table > .datatable--header {
+    #stacks-table > .datatable--header {
         background: transparent;
         color: #565f89;
         text-style: bold;
     }
-    #containers-table > .datatable--cursor {
+    #stacks-table > .datatable--cursor {
         background: #283457;
         color: #c0caf5;
         text-style: bold;
@@ -336,12 +457,17 @@ class FleetApp(App[None]):
         Binding("k", "cursor_up", "Up", show=False),
         Binding("g", "cursor_top", "Top", show=False),
         Binding("G", "cursor_bottom", "Bottom", show=False),
+        Binding("h", "collapse_or_parent", "Collapse", show=False),
+        Binding("left", "collapse_or_parent", "Collapse", show=False),
+        Binding("right", "expand_selected", "Expand", show=False),
+        Binding("space", "toggle_selected", "Toggle", show=False),
+        Binding("e", "toggle_expand_all", "Expand All", show=False),
         Binding("0", "filter_host('all')", "All", show=False),
         Binding("1", "filter_host('dlco-1')", "DLCO-1", show=False),
         Binding("2", "filter_host('dlco-2')", "DLCO-2", show=False),
         Binding("3", "filter_host('dlco-3')", "DLCO-3", show=False),
         Binding("l", "logs", "Logs", show=False),
-        Binding("R", "restart_container", "Restart", show=False),
+        Binding("R", "restart_selected", "Restart", show=False),
         Binding("v", "validate", "Validate", show=False),
         Binding("s", "sync", "Sync", show=False),
         Binding("d", "deploy", "Deploy", show=False),
@@ -350,7 +476,9 @@ class FleetApp(App[None]):
 
     def __init__(self) -> None:
         super().__init__()
-        self._containers: list[dict[str, str]] = []
+        self._stacks: list[dict[str, Any]] = []
+        self._row_meta: dict[str, dict[str, Any]] = {}
+        self._expanded: set[str] = set()
         self._host_filter = "all"
         self._search = ""
         self._busy = False
@@ -366,9 +494,9 @@ class FleetApp(App[None]):
             yield NodeCard("dlco-3", 3)
         with Horizontal(id="workspace"):
             with Vertical(id="left-pane") as left:
-                left.border_title = "Containers"
-                yield Input(placeholder="filter containers (Esc to clear)...", id="search-input")
-                yield DataTable(id="containers-table", cursor_type="row", zebra_stripes=False)
+                left.border_title = "Stacks"
+                yield Input(placeholder="filter stacks/containers (Esc to clear)...", id="search-input")
+                yield DataTable(id="stacks-table", cursor_type="row", zebra_stripes=False)
             with Vertical(id="right-pane") as right:
                 right.border_title = "Logs & Output"
                 yield RichLog(id="output-log", wrap=True, highlight=True, markup=False)
@@ -380,7 +508,9 @@ class FleetApp(App[None]):
             ("0-3", "host"),
             ("/", "search"),
             ("j/k", "move"),
-            ("⏎", "logs"),
+            ("⏎/␣", "expand/logs"),
+            ("e", "expand all"),
+            ("l", "logs"),
             ("R", "restart"),
             ("v", "validate"),
             ("s", "sync"),
@@ -397,11 +527,11 @@ class FleetApp(App[None]):
         return t
 
     def on_mount(self) -> None:
-        table = self.query_one("#containers-table", DataTable)
-        table.add_columns("Host", "Container", "Status")
+        table = self.query_one("#stacks-table", DataTable)
+        table.add_columns("Host", "Stack / Container", "State")
         table.focus()
         log_w = self.query_one("#output-log", RichLog)
-        log_w.write("Select a container and press Enter for logs, or press v / s / d for fleet actions.")
+        log_w.write("Press Enter on a stack to expand it, Enter/l on a container for logs, or v / s / d for fleet actions.")
         self.refresh_all()
         self.set_interval(30, self._auto_refresh)
 
@@ -416,13 +546,13 @@ class FleetApp(App[None]):
             with ThreadPoolExecutor(max_workers=4) as pool:
                 f_status = pool.submit(_fetch_fleet_status)
                 f_vm = pool.submit(_fetch_vm_summary)
-                f_ctrs = pool.submit(_fetch_all_containers)
+                f_stacks = pool.submit(_fetch_all_stacks)
                 f_auth = pool.submit(_fetch_auth_unlocked)
                 status = f_status.result()
                 vm_state = f_vm.result()
-                containers = f_ctrs.result()
+                stacks = f_stacks.result()
                 auth_ok = f_auth.result()
-            self.call_from_thread(self._apply_snapshot, status, vm_state, containers, auth_ok)
+            self.call_from_thread(self._apply_snapshot, status, vm_state, stacks, auth_ok)
         except Exception as exc:
             self.call_from_thread(self._show_error, f"Refresh failed: {exc}")
 
@@ -475,12 +605,12 @@ class FleetApp(App[None]):
         self,
         status: dict[str, Any],
         vm_state: str,
-        containers: list[dict[str, str]],
+        stacks: list[dict[str, Any]],
         auth_ok: bool,
     ) -> None:
         self._last_status = status
         self._vm_state = vm_state
-        self._containers = containers
+        self._stacks = stacks
         self._auth_unlocked = auth_ok
 
         swarm_by_host = {n["hostname"].lower(): n for n in status.get("swarm", {}).get("nodes", [])}
@@ -550,67 +680,156 @@ class FleetApp(App[None]):
             card.update(t)
 
         self._render_topbar(refreshing=False)
-        self._render_containers()
+        self._render_stacks()
 
-    def _render_containers(self) -> None:
-        table = self.query_one("#containers-table", DataTable)
-        prev_key = None
-        if table.row_count > 0 and table.cursor_row is not None:
-            try:
-                prev_row = table.get_row_at(table.cursor_row)
-                prev_key = f"{prev_row[0]}:{prev_row[1]}"
-            except Exception:
-                prev_key = None
+    def _stack_badge(self, s: dict[str, Any]) -> Text:
+        state = s["stack_state"]
+        running = s["running"]
+        issues = s["issues"]
+        exited_ok = s["exited_ok"]
+        stopped = s["stopped"]
+        t = Text()
+        if state == "issue":
+            t.append("✗ ", style="bold #f7768e")
+            if running:
+                t.append(f"{running} up · ", style="#9aa5ce")
+            t.append(f"{issues} err", style="bold #f7768e")
+        elif state == "running":
+            t.append("● ", style="#9ece6a")
+            t.append(f"{running} up", style="#9ece6a")
+            if exited_ok:
+                t.append(f" · {exited_ok} done", style="#565f89")
+            if stopped:
+                t.append(f" · {stopped} off", style="#565f89")
+        else:
+            total = exited_ok + stopped
+            t.append("○ ", style="#565f89")
+            t.append(f"stopped ({total})", style="#565f89")
+        return t
+
+    def _container_badge(self, c: dict[str, Any], stack_running: int) -> Text:
+        kind = c["kind"]
+        t = Text()
+        if kind == "running":
+            t.append("● ", style="#9ece6a")
+            t.append(_short_status(c["status"]), style="#9aa5ce")
+        elif kind == "issue":
+            t.append("✗ ", style="bold #f7768e")
+            if c["exit_code"] is not None:
+                t.append(f"exit {c['exit_code']}", style="bold #f7768e")
+            else:
+                t.append(_short_status(c["status"]), style="bold #f7768e")
+        elif kind == "exited_ok":
+            if stack_running > 0:
+                t.append("✓ ", style="#565f89")
+                t.append("done", style="#565f89")
+            else:
+                t.append("○ ", style="#565f89")
+                t.append("stopped", style="#565f89")
+        elif kind == "paused":
+            t.append("⏸ ", style="#565f89")
+            t.append("paused", style="#565f89")
+        else:
+            t.append("○ ", style="#565f89")
+            t.append("stopped", style="#565f89")
+        return t
+
+    def _current_row_key(self) -> str | None:
+        table = self.query_one("#stacks-table", DataTable)
+        if table.row_count == 0 or table.cursor_row is None:
+            return None
+        try:
+            key = table.coordinate_to_cell_key((table.cursor_row, 0)).row_key.value
+            return str(key) if key is not None else None
+        except Exception:
+            return None
+
+    def _render_stacks(self, focus_key: str | None = None) -> None:
+        table = self.query_one("#stacks-table", DataTable)
+        prev_key = focus_key or self._current_row_key()
 
         table.clear()
+        self._row_meta.clear()
         needle = self._search.lower().strip()
-        shown = 0
+        shown_stacks = 0
+        running_stacks = 0
+        issue_stacks = 0
         restore_idx = None
-        for c in self._containers:
-            if self._host_filter != "all" and c["host"] != self._host_filter:
-                continue
-            if needle and needle not in c["name"].lower() and needle not in c["host"].lower() and needle not in c["image"].lower():
-                continue
-            key = f"{c['host']}:{c['name']}"
-            if key == prev_key:
-                restore_idx = shown
-            shown += 1
+        row_idx = 0
 
-            state = c["state"]
-            dot = Text("● ", style="#9ece6a" if state == "running" else ("bold #f7768e" if state == "error" else "#e0af68"))
-            status_cell = dot + Text(_short_status(c["status"]), style="#9aa5ce" if state == "running" else "#e0af68")
-            host_cell = Text(c["host"].replace("dlco-", "d"), style="#7aa2f7")
-            table.add_row(host_cell, c["name"], status_cell, key=key)
+        for s in self._stacks:
+            if self._host_filter != "all" and s["host"] != self._host_filter:
+                continue
 
-        if restore_idx is not None:
+            matching_ctrs = s["containers"]
+            if needle:
+                stack_hit = needle in s["stack"].lower() or needle in s["host"].lower()
+                if not stack_hit:
+                    matching_ctrs = [
+                        c for c in s["containers"]
+                        if needle in c["name"].lower() or needle in c["image"].lower()
+                    ]
+                    if not matching_ctrs:
+                        continue
+
+            shown_stacks += 1
+            if s["stack_state"] == "running":
+                running_stacks += 1
+            elif s["stack_state"] == "issue":
+                issue_stacks += 1
+
+            stack_key = f"stack:{s['id']}"
+            is_expanded = bool(needle) or (s["id"] in self._expanded)
+            arrow = "▾ " if is_expanded else "▸ "
+
+            host_cell = Text(s["host"].replace("dlco-", "d"), style="#7aa2f7" if s["stack_state"] != "stopped" else "#565f89")
+            name_cell = Text(arrow, style="#565f89")
+            name_style = "bold #c0caf5" if s["stack_state"] == "running" else ("bold #f7768e" if s["stack_state"] == "issue" else "#565f89")
+            name_cell.append(s["stack"], style=name_style)
+            if s["is_swarm"]:
+                name_cell.append(" swarm", style="#bb9af7")
+
+            if stack_key == prev_key:
+                restore_idx = row_idx
+            self._row_meta[stack_key] = {"type": "stack", "stack": s}
+            table.add_row(host_cell, name_cell, self._stack_badge(s), key=stack_key)
+            row_idx += 1
+
+            if is_expanded:
+                for c in matching_ctrs:
+                    ctr_key = f"ctr:{s['id']}:{c['name']}"
+                    short = _short_container_name(c["name"], s["stack"], s["is_swarm"])
+                    c_name_cell = Text("   └ ", style="#3b4261")
+                    c_style = "#c0caf5" if c["kind"] == "running" else ("bold #f7768e" if c["kind"] == "issue" else "#565f89")
+                    c_name_cell.append(short, style=c_style)
+                    if ctr_key == prev_key:
+                        restore_idx = row_idx
+                    self._row_meta[ctr_key] = {"type": "container", "stack": s, "container": c}
+                    table.add_row(Text("", style="#3b4261"), c_name_cell, self._container_badge(c, s["running"]), key=ctr_key)
+                    row_idx += 1
+
+        if restore_idx is not None and row_idx > 0:
             table.move_cursor(row=restore_idx)
 
         left = self.query_one("#left-pane")
         scope = self._host_filter if self._host_filter != "all" else "all"
         q_part = f'  "/{self._search}"' if self._search else ""
-        left.border_title = f"Containers ({scope} · {shown}){q_part}"
+        err_part = f" · {issue_stacks} err" if issue_stacks else ""
+        left.border_title = f"Stacks ({scope} · {running_stacks}/{shown_stacks} up{err_part}){q_part}"
 
         for h in NODES:
             self.query_one(f"#card-{h}", NodeCard).set_class(self._host_filter == h, "active-filter")
 
-    def _selected_container(self) -> tuple[str, str] | None:
-        table = self.query_one("#containers-table", DataTable)
-        if table.row_count == 0 or table.cursor_row is None:
-            return None
-        row_key = table.coordinate_to_cell_key((table.cursor_row, 0)).row_key.value
-        if not row_key or ":" not in str(row_key):
-            return None
-        host, name = str(row_key).split(":", 1)
-        if name.startswith("<"):
-            return None
-        return host, name
+    def _selected_meta(self) -> dict[str, Any] | None:
+        key = self._current_row_key()
+        return self._row_meta.get(key) if key else None
 
     def action_refresh(self) -> None:
         self.refresh_all()
 
     def action_filter_host(self, host: str) -> None:
         self._host_filter = "all" if (host != "all" and self._host_filter == host) else host
-        self._render_containers()
+        self._render_stacks()
 
     def action_focus_search(self) -> None:
         inp = self.query_one("#search-input", Input)
@@ -623,67 +842,192 @@ class FleetApp(App[None]):
             self._search = ""
             inp.value = ""
             inp.remove_class("visible")
-            self._render_containers()
-            self.query_one("#containers-table", DataTable).focus()
+            self._render_stacks()
+            self.query_one("#stacks-table", DataTable).focus()
 
     @on(Input.Changed, "#search-input")
     def _on_search_changed(self, event: Input.Changed) -> None:
         self._search = event.value
-        self._render_containers()
+        self._render_stacks()
 
     @on(Input.Submitted, "#search-input")
     def _on_search_submitted(self) -> None:
         inp = self.query_one("#search-input", Input)
         if not self._search:
             inp.remove_class("visible")
-        self.query_one("#containers-table", DataTable).focus()
+        self.query_one("#stacks-table", DataTable).focus()
 
     def action_cursor_down(self) -> None:
         if not self.query_one("#search-input", Input).has_focus:
-            self.query_one("#containers-table", DataTable).action_cursor_down()
+            self.query_one("#stacks-table", DataTable).action_cursor_down()
 
     def action_cursor_up(self) -> None:
         if not self.query_one("#search-input", Input).has_focus:
-            self.query_one("#containers-table", DataTable).action_cursor_up()
+            self.query_one("#stacks-table", DataTable).action_cursor_up()
 
     def action_cursor_top(self) -> None:
         if not self.query_one("#search-input", Input).has_focus:
-            self.query_one("#containers-table", DataTable).move_cursor(row=0)
+            self.query_one("#stacks-table", DataTable).move_cursor(row=0)
 
     def action_cursor_bottom(self) -> None:
         if not self.query_one("#search-input", Input).has_focus:
-            table = self.query_one("#containers-table", DataTable)
+            table = self.query_one("#stacks-table", DataTable)
             if table.row_count:
                 table.move_cursor(row=table.row_count - 1)
 
-    @on(DataTable.RowSelected, "#containers-table")
-    def _on_container_selected(self) -> None:
-        self.action_logs()
+    def action_toggle_selected(self) -> None:
+        if self.query_one("#search-input", Input).has_focus:
+            return
+        meta = self._selected_meta()
+        if not meta:
+            return
+        sid = meta["stack"]["id"]
+        if sid in self._expanded:
+            self._expanded.discard(sid)
+            self._render_stacks(focus_key=f"stack:{sid}")
+        else:
+            self._expanded.add(sid)
+            self._render_stacks(focus_key=f"stack:{sid}")
+
+    def action_expand_selected(self) -> None:
+        if self.query_one("#search-input", Input).has_focus:
+            return
+        meta = self._selected_meta()
+        if not meta:
+            return
+        if meta["type"] == "stack":
+            sid = meta["stack"]["id"]
+            if sid not in self._expanded:
+                self._expanded.add(sid)
+                self._render_stacks(focus_key=f"stack:{sid}")
+        else:
+            self.action_logs()
+
+    def action_collapse_or_parent(self) -> None:
+        if self.query_one("#search-input", Input).has_focus:
+            return
+        meta = self._selected_meta()
+        if not meta:
+            return
+        sid = meta["stack"]["id"]
+        if sid in self._expanded:
+            self._expanded.discard(sid)
+            self._render_stacks(focus_key=f"stack:{sid}")
+
+    def action_toggle_expand_all(self) -> None:
+        if self.query_one("#search-input", Input).has_focus:
+            return
+        visible_ids = {
+            s["id"] for s in self._stacks
+            if self._host_filter == "all" or s["host"] == self._host_filter
+        }
+        if visible_ids and visible_ids.issubset(self._expanded):
+            self._expanded.difference_update(visible_ids)
+        else:
+            self._expanded.update(visible_ids)
+        self._render_stacks()
+
+    @on(DataTable.RowSelected, "#stacks-table")
+    def _on_row_selected(self) -> None:
+        meta = self._selected_meta()
+        if not meta:
+            return
+        if meta["type"] == "stack":
+            self.action_toggle_selected()
+        else:
+            self.action_logs()
 
     def action_logs(self) -> None:
-        sel = self._selected_container()
-        if not sel:
+        meta = self._selected_meta()
+        if not meta:
             return
-        host, name = sel
-        self._run_streamed(f"{name} ({host})", [FLEET_BIN, "logs", name, "--host", host, "--tail", "150"])
+        if meta["type"] == "container":
+            c = meta["container"]
+            if c["name"].startswith("<"):
+                return
+            self._run_streamed(
+                f"{c['name']} ({c['host']})",
+                [FLEET_BIN, "logs", c["name"], "--host", c["host"], "--tail", "150"],
+            )
+            return
 
-    def action_restart_container(self) -> None:
-        sel = self._selected_container()
-        if not sel:
+        s = meta["stack"]
+        targets = [c for c in s["containers"] if c["kind"] in ("issue", "running")] or s["containers"]
+        if len(targets) == 1 and not targets[0]["name"].startswith("<"):
+            c = targets[0]
+            self._run_streamed(
+                f"{c['name']} ({c['host']})",
+                [FLEET_BIN, "logs", c["name"], "--host", c["host"], "--tail", "150"],
+            )
             return
-        host, name = sel
+        self._run_stack_logs(s, targets)
+
+    @work(thread=True, exclusive=True, group="action")
+    def _run_stack_logs(self, stack: dict[str, Any], targets: list[dict[str, Any]]) -> None:
+        self._busy = True
+        host = stack["host"]
+        label = f"{stack['stack']} ({host})"
+        self.call_from_thread(self._begin_output, label, [f"docker logs ({len(targets)} containers)"])
+        try:
+            ctx = DOCKER_CONTEXTS[host]
+            base = ["docker", "--context", ctx] if ctx else ["docker"]
+            per_ctr = max(25, 150 // max(1, len(targets)))
+            for c in targets:
+                if c["name"].startswith("<"):
+                    continue
+                short = _short_container_name(c["name"], stack["stack"], stack["is_swarm"])
+                self.call_from_thread(self._append_styled, f"\n── {short} ──", "bold #7aa2f7")
+                proc = subprocess.run(
+                    [*base, "logs", "--tail", str(per_ctr), c["name"]],
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT,
+                    text=True,
+                    timeout=15,
+                )
+                for line in proc.stdout.splitlines():
+                    self.call_from_thread(self._append_output, line)
+            self.call_from_thread(self._finish_output, f"{label} (ok)", True)
+        except Exception as exc:
+            self.call_from_thread(self._append_output, f"ERROR: {exc}")
+            self.call_from_thread(self._finish_output, f"{label} (error)", False)
+        finally:
+            self._busy = False
+
+    def action_restart_selected(self) -> None:
+        meta = self._selected_meta()
+        if not meta:
+            return
+        if meta["type"] == "container":
+            c = meta["container"]
+            if c["name"].startswith("<"):
+                return
+            self.push_screen(
+                ConfirmModal("Restart Container", f"Restart {c['name']} on {c['host']}?", "Restart [y]"),
+                lambda ok: self._do_restart(c["host"], [c["name"]], c["name"]) if ok else None,
+            )
+            return
+
+        s = meta["stack"]
+        names = [c["name"] for c in s["containers"] if c["kind"] in ("running", "issue") and not c["name"].startswith("<")]
+        if not names:
+            self.notify(f"Stack {s['stack']} has no running containers to restart.", severity="warning")
+            return
         self.push_screen(
-            ConfirmModal("Restart Container", f"Restart {name} on {host}?", "Restart [y]"),
-            lambda ok: self._do_restart(host, name) if ok else None,
+            ConfirmModal(
+                "Restart Stack",
+                f"Restart {len(names)} container(s) in {s['stack']} on {s['host']}?",
+                "Restart [y]",
+            ),
+            lambda ok: self._do_restart(s["host"], names, s["stack"]) if ok else None,
         )
 
-    def _do_restart(self, host: str, name: str) -> None:
+    def _do_restart(self, host: str, names: list[str], label: str) -> None:
         cmd = ["docker"]
         ctx = DOCKER_CONTEXTS[host]
         if ctx:
             cmd.extend(["--context", ctx])
-        cmd.extend(["restart", name])
-        self._run_streamed(f"Restart {name} ({host})", cmd, refresh_after=True)
+        cmd.extend(["restart", *names])
+        self._run_streamed(f"Restart {label} ({host})", cmd, refresh_after=True)
 
     def action_validate(self) -> None:
         self._run_streamed("Validate (dlco-infra + chezmoi)", [FLEET_BIN, "validate"])
@@ -737,6 +1081,9 @@ class FleetApp(App[None]):
 
     def _append_output(self, line: str) -> None:
         self.query_one("#output-log", RichLog).write(line)
+
+    def _append_styled(self, line: str, style: str) -> None:
+        self.query_one("#output-log", RichLog).write(Text(line, style=style))
 
     def _finish_output(self, title: str, ok: bool) -> None:
         right = self.query_one("#right-pane")
