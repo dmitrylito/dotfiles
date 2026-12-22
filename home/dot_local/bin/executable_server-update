@@ -44,6 +44,9 @@ done
 read_password() {
   if (( from_stdin )); then
     IFS= read -r pw || { red "No password on stdin."; exit 1; }
+  elif (( exit_reboot )) || [[ ! -t 0 ]]; then
+    red "sudo authentication required (run 'fleet auth' first)."
+    exit 1
   else
     IFS= read -rsp "[sudo] password for $USER: " pw </dev/tty; echo >/dev/tty
   fi
@@ -107,7 +110,8 @@ if (( all )); then
 fi
 
 used_password=0
-if ! sudo -n /usr/bin/true 2>/dev/null; then
+# Probe via setsid sudo -v (not sudo -n: sudo -n skips PAM, bypassing pam_ssh_agent_auth).
+if ! setsid env -u DISPLAY -u SUDO_ASKPASS sudo -v </dev/null >/dev/null 2>&1; then
   read_password
   printf '%s\n' "$pw" | sudo -S -p '' /usr/bin/true 2>/dev/null || { red "sudo: wrong password."; exit 1; }
   unset pw

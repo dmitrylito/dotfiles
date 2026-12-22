@@ -1215,6 +1215,7 @@ def _update_single_host(host: str, print_lock: threading.Lock, env: dict[str, st
     try:
         proc = subprocess.Popen(
             cmd,
+            stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
