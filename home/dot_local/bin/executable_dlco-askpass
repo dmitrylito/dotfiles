@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# dlco-askpass — Universal SUDO_ASKPASS / SSH_ASKPASS helper on DLCO-1.
+#
+# Routes password prompts to:
+#   1. cc-askpass inline pane when running inside Claude Code ($CC_ASKPASS_DIR active)
+#   2. Native masked password popup on the connected desktop/laptop ($SSH_CLIENT_HOST
+#      from ~/.local/state/ssh-client.env): Wayland zenity on Omarchy/Linux, osascript on macOS
+#
+# Usage:
+#   SUDO_ASKPASS=~/.local/bin/dlco-askpass DISPLAY=:0 sudo -A <cmd>
+#   SSH_ASKPASS=~/.local/bin/dlco-askpass SSH_ASKPASS_REQUIRE=force ssh-add -t 15m ~/.ssh/id_sudo_ed25519
+#
+# Preconditions:
+#   - Passwordless SSH from DLCO-1 back to $SSH_CLIENT_HOST (e.g. fcoffice, omarchy, macbook)
+#   - zenity on Linux/Omarchy clients, or osascript on macOS clients
+
+set -euo pipefail
+
+prompt="${1:-Password required}"
+
+# Inside Claude Code, delegate to cc-askpass if its listener is alive.
+if [[ -n "${CC_ASKPASS_DIR:-}" && -d "${CC_ASKPASS_DIR}" ]]; then
+  cc_bin=$(find "$HOME/.claude/plugins/cache/cc-askpass" -maxdepth 4 -type f -name askpass 2>/dev/null | head -n 1 || true)
+  if [[ -n "$cc_bin" && -x "$cc_bin" ]]; then
+    exec "$cc_bin" "$prompt"
+  fi
+fi
+
+state_file="${XDG_STATE_HOME:-$HOME/.local/state}/ssh-client.env"
+client_host="${SSH_CLIENT_HOST:-}"
+if [[ -r "$state_file" ]]; then
+  while IFS='=' read -r k v; do
+    [[ "$k" == "SSH_CLIENT_HOST" && -n "$v" ]] && client_host="$v"
+  done < "$state_file"
+fi
+
+if [[ -z "$client_host" ]]; then
+  echo "dlco-askpass: no connected client host in $state_file" >&2
+  exit 1
+fi
+
+parent_cmd=$(ps -o args= -p "$PPID" 2>/dev/null | tr '\t\n' '  ' | cut -c 1-240 || true)
+host_label=$(hostname -s 2>/dev/null || echo "DLCO-1")
+title="${host_label}: authentication required"
+if [[ -n "$parent_cmd" ]]; then
+  body="${prompt}
+
+Command: ${parent_cmd}"
+else
+  body="${prompt}"
+fi
+
+# Escape Pango markup characters so commands containing &, <, > render safely in zenity.
+body_escaped=${body//&/&amp;}
+body_escaped=${body_escaped//</&lt;}
+body_escaped=${body_escaped//>/&gt;}
+
+title_b64=$(printf '%s' "$title" | base64 -w0)
+body_b64=$(printf '%s' "$body" | base64 -w0)
+body_esc_b64=$(printf '%s' "$body_escaped" | base64 -w0)
+
+ssh -o BatchMode=yes -o ConnectTimeout=5 -T "$client_host" \
+  "sh -s -- '$title_b64' '$body_b64' '$body_esc_b64'" <<'REMOTE_EOF'
+set -eu
+title=$(printf '%s' "$1" | base64 -d)
+body=$(printf '%s' "$2" | base64 -d)
+body_esc=$(printf '%s' "$3" | base64 -d)
+os=$(uname -s)
+if [ "$os" = "Darwin" ]; then
+  exec osascript -e 'on run argv' \
+    -e 'set t to item 1 of argv' \
+    -e 'set b to item 2 of argv' \
+    -e 'text returned of (display dialog b with title t default answer "" with hidden answer)' \
+    -e 'end run' -- "$title" "$body"
+fi
+uid=$(id -u)
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$uid}"
+wl=$(ls "$XDG_RUNTIME_DIR"/wayland-* 2>/dev/null | grep -v '\.lock$' | head -n 1 || true)
+if [ -n "$wl" ]; then
+  export WAYLAND_DISPLAY=$(basename "$wl")
+fi
+if [ -z "${WAYLAND_DISPLAY:-}" ] && [ -z "${DISPLAY:-}" ]; then
+  export DISPLAY=:0
+fi
+if command -v zenity >/dev/null 2>&1; then
+  exec zenity --entry --hide-text --width=480 --title="$title" --text="$body_esc" 2>/dev/null
+elif command -v kdialog >/dev/null 2>&1; then
+  exec kdialog --title "$title" --password "$body" 2>/dev/null
+else
+  echo "dlco-askpass: neither zenity nor kdialog installed on $(hostname -s)" >&2
+  exit 1
+fi
+REMOTE_EOF

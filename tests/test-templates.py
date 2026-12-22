@@ -143,8 +143,10 @@ def validate_case(profile, work, hostname, staged, scratch, base_env, age):
     is_dlco1 = profile == "server" and hostname == "DLCO-1"
     for target in (
         ".config/secrets/komodo.env",
+        ".local/bin/dlco-askpass",
         ".local/bin/fleet",
         ".local/libexec/fleet-tui.py",
+        ".zsh/completions/_fleet",
         ".agents/skills/dlco-fleet/SKILL.md",
         ".claude/skills/dlco-fleet",
         ".gemini/config/skills/dlco-fleet",

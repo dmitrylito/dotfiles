@@ -1,0 +1,98 @@
+#compdef fleet
+
+_fleet_containers() {
+  local host="" i
+  for (( i = 1; i < ${#words[@]}; i++ )); do
+    if [[ ${words[i]} == "--host" && -n ${words[i+1]} ]]; then
+      host=${words[i+1]}
+      break
+    elif [[ ${words[i]} == --host=* ]]; then
+      host=${words[i]#--host=}
+      break
+    fi
+  done
+
+  local -a cmd=(docker)
+  if [[ -n $host && $host != "dlco-1" ]]; then
+    cmd+=(--context "$host")
+  fi
+  cmd+=(ps -a --format '{{.Names}}')
+
+  local -a names
+  names=(${(f)"$("${cmd[@]}" 2>/dev/null)"})
+  (( ${#names[@]} )) && compadd -a names
+}
+
+_fleet() {
+  local -a subcommands
+  subcommands=(
+    'tui:Launch interactive fleet TUI'
+    'status:Parallel fleet health overview'
+    'validate:Run dlco-infra and chezmoi validation suites'
+    'deploy:Validate, promote main -> prod, and watch Komodo deploy'
+    'sync:Run chezmoi-autoupdate --sync across all nodes'
+    'logs:View Docker container or stack logs across the fleet'
+    'vm:Manage libvirt VMs on dlco-2'
+    'run:Run a command in parallel across fleet nodes'
+    'update:Run server-update --all across the fleet'
+  )
+
+  _arguments -C \
+    '(-h --help)'{-h,--help}'[Show help message]' \
+    '1:command:->cmd' \
+    '*::arg:->args'
+
+  case $state in
+    cmd)
+      _describe -t commands 'fleet command' subcommands
+      ;;
+    args)
+      case $words[1] in
+        status)
+          _arguments \
+            '--json[Emit machine-readable JSON]' \
+            '(-h --help)'{-h,--help}'[Show help]'
+          ;;
+        deploy)
+          _arguments \
+            '--dry-run[Validate and show commits without pushing]' \
+            '--no-wait[Do not wait for Komodo procedure completion]' \
+            '(-h --help)'{-h,--help}'[Show help]'
+          ;;
+        logs)
+          _arguments \
+            '--host[Target a specific host]:host:(dlco-1 dlco-2 dlco-3)' \
+            '(-n --tail)'{-n,--tail}'[Number of lines to show]:lines:(50 100 200 500)' \
+            '(-f --follow)'{-f,--follow}'[Stream logs continuously]' \
+            '(-h --help)'{-h,--help}'[Show help]' \
+            '1:container:_fleet_containers'
+          ;;
+        vm)
+          _arguments \
+            '--disable[Disable autostart (with autostart action)]' \
+            '(-h --help)'{-h,--help}'[Show help]' \
+            '1:action:(status start shutdown reboot autostart)' \
+            '2:vm:(vspc)'
+          ;;
+        run)
+          _arguments \
+            '--timeout[Per-host timeout in seconds]:seconds:(30 60 120 300 0)' \
+            '(-h --help)'{-h,--help}'[Show help]' \
+            '1:target:(all remotes dlco-1 dlco-2 dlco-3)' \
+            '*::command:_normal'
+          ;;
+        update)
+          _arguments \
+            '-y[Non-interactive mode]' \
+            '--yes[Non-interactive mode]' \
+            '(-h --help)'{-h,--help}'[Show help]'
+          ;;
+        tui|validate|sync)
+          _arguments '(-h --help)'{-h,--help}'[Show help]'
+          ;;
+      esac
+      ;;
+  esac
+}
+
+_fleet "$@"

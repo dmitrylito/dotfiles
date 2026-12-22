@@ -153,4 +153,13 @@ for _gcloud_root in "$HOME/.local/share/mise/installs/gcloud/latest" \
   fi
 done
 unset _gcloud_root
+{{- if and (eq (.profile | lower) "server") (eq .chezmoi.hostname "DLCO-1") }}
+# Universal askpass fallback on DLCO-1 for non-TTY sudo/ssh-add across all CLIs
+# (agy, codex, ansible, scripts); cc-askpass overrides or is delegated to in Claude.
+if [[ -x "$HOME/.local/bin/dlco-askpass" ]]; then
+  export SUDO_ASKPASS="${SUDO_ASKPASS:-$HOME/.local/bin/dlco-askpass}"
+  export SSH_ASKPASS="${SSH_ASKPASS:-$HOME/.local/bin/dlco-askpass}"
+  export DISPLAY="${DISPLAY:-:0}"
+fi
+{{- end }}
 [[ -d "$HOME/.local/share/mise/shims" ]] && path+=("$HOME/.local/share/mise/shims")
