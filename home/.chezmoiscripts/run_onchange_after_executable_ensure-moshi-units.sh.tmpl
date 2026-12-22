@@ -72,8 +72,9 @@ if ! "$MOSHI_HOOK" status --json 2>/dev/null |
 	fi
 fi
 
-# Refresh every supported agent from the current vendor schema.
-"$MOSHI_HOOK" install
+# Refresh every supported agent from the current vendor schema without opening
+# the interactive feature-selection prompt on a TTY.
+"$MOSHI_HOOK" install </dev/null
 
 if [ ! -f "$UNIT" ]; then
 	echo "ensure-moshi-units: no vendor unit yet, running 'moshi-hook service install'"
