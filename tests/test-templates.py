@@ -144,6 +144,7 @@ def validate_case(profile, work, hostname, staged, scratch, base_env, age):
     for target in (
         ".config/secrets/komodo.env",
         ".local/bin/fleet",
+        ".local/libexec/fleet-tui.py",
         ".agents/skills/dlco-fleet/SKILL.md",
         ".claude/skills/dlco-fleet",
         ".gemini/config/skills/dlco-fleet",

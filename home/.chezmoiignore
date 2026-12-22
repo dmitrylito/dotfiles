@@ -263,6 +263,7 @@ docker-appdata/
 .config/systemd/user/timers.target.wants/minecraft-save.timer
 .local/bin/dlco3-offhost-backup
 .local/bin/fleet
+.local/libexec/fleet-tui.py
 .config/systemd/user/dlco3-offhost-backup.service
 .config/systemd/user/dlco3-offhost-backup.timer
 .config/systemd/user/timers.target.wants/dlco3-offhost-backup.timer

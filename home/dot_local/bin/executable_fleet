@@ -2,6 +2,8 @@
 """fleet — Unified portal CLI for the DLCO 3-node homelab fleet (dlco-1, dlco-2, dlco-3).
 
 Usage:
+  fleet          (launches TUI on interactive TTY)
+  fleet tui
   fleet status [--json]
   fleet validate
   fleet deploy [--dry-run] [--no-wait]
@@ -1191,6 +1193,18 @@ def cmd_update(args: argparse.Namespace) -> int:
     os.execv(exe, cmd)
 
 
+def cmd_tui(_args: argparse.Namespace) -> int:
+    tui_script = Path.home() / ".local" / "libexec" / "fleet-tui.py"
+    if not tui_script.is_file():
+        print(red(f"TUI script not found: {tui_script}"), file=sys.stderr)
+        return 127
+    uv = shutil.which("uv")
+    if not uv:
+        print(red("uv not found in PATH (required to run fleet TUI)."), file=sys.stderr)
+        return 127
+    os.execv(uv, [uv, "run", "--script", str(tui_script)])
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="fleet",
@@ -1241,12 +1255,18 @@ def build_parser() -> argparse.ArgumentParser:
     p_upd.add_argument("-y", "--yes", action="store_true", help="Non-interactive mode")
     p_upd.set_defaults(func=cmd_update)
 
+    p_tui = sub.add_parser("tui", help="Launch interactive fleet TUI")
+    p_tui.set_defaults(func=cmd_tui)
+
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
+    effective = sys.argv[1:] if argv is None else argv
+    if not effective and sys.stdin.isatty() and sys.stdout.isatty():
+        return cmd_tui(argparse.Namespace())
     parser = build_parser()
-    args = parser.parse_args(argv)
+    args = parser.parse_args(effective)
     return int(args.func(args))
 
 
