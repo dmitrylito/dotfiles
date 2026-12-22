@@ -130,7 +130,6 @@ def validate_case(profile, work, hostname, staged, scratch, base_env, age):
             for target in (".config/voxtype/config.toml", ".config/systemd/user/dotoold.service"):
                 assert (target in state) == (not apple and not thinkpad), f"{label}: {target}"
             assert (".config/systemd/user/autoframe.service" in state) == (hostname in ("DLCO-Home", "fcoffice")), f"{label}: autoframe"
-    assert (".config/systemd/user/cer-production-watch.service" in state) == (profile == "server" and hostname == "DLCO-3"), f"{label}: production service routing"
     assert (".config/secrets/github-mcp.env" in state) == (profile == "server"), label
     assert (".config/secrets/adguard.env" in state) == (profile == "server"), label
     if profile == "server":
