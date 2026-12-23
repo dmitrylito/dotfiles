@@ -17,9 +17,9 @@
 # pairing token is committed only as age ciphertext; it is decrypted directly
 # into the pair process environment and is never rendered into this script.
 #
-# No-ops where no systemd user manager is reachable — mac, which has no
-# `moshi-hook service` support at all, or a `chezmoi apply` from cron/ssh with no
-# session bus.
+# No-ops on Linux when no systemd user manager is reachable (e.g. a
+# `chezmoi apply` from cron/ssh with no session bus). On macOS, pairs and
+# ensures the LaunchAgent via `moshi-hook service install`.
 #
 # Re-runs when a unit changes:
 #   {{ include "dot_config/systemd/user/moshi-hook.service.d/10-restart-always.conf" | sha256sum }}
@@ -32,11 +32,16 @@ set -eu
 MOSHI_HOOK="{{ .chezmoi.homeDir }}/.local/bin/moshi-hook"
 PAIR_TOKEN_FILE="{{ joinPath .chezmoi.workingTree "secrets/moshi-pairing-token.age" }}"
 UNIT="{{ .chezmoi.homeDir }}/.config/systemd/user/moshi-hook.service"
-
-command -v systemctl >/dev/null 2>&1 || exit 0
-if ! systemctl --user show-environment >/dev/null 2>&1; then
-	echo "ensure-moshi-units: no systemd user manager reachable, skipping"
-	exit 0
+LAUNCH_AGENT="{{ .chezmoi.homeDir }}/Library/LaunchAgents/app.getmoshi.moshi-hook.plist"
+IS_MAC=0
+if [ "$(uname -s)" = "Darwin" ]; then
+	IS_MAC=1
+else
+	command -v systemctl >/dev/null 2>&1 || exit 0
+	if ! systemctl --user show-environment >/dev/null 2>&1; then
+		echo "ensure-moshi-units: no systemd user manager reachable, skipping"
+		exit 0
+	fi
 fi
 
 if [ ! -x "$MOSHI_HOOK" ]; then
@@ -64,7 +69,7 @@ if ! "$MOSHI_HOOK" status --json 2>/dev/null |
 		echo "ensure-moshi-units: decrypted Moshi pairing token is empty" >&2
 		exit 1
 	}
-	if MOSHI_PAIRING_TOKEN="$pair_token" "$MOSHI_HOOK" pair; then
+	if MOSHI_PAIRING_TOKEN="$pair_token" "$MOSHI_HOOK" pair </dev/null; then
 		unset pair_token
 	else
 		unset pair_token
@@ -75,6 +80,16 @@ fi
 # Refresh every supported agent from the current vendor schema without opening
 # the interactive feature-selection prompt on a TTY.
 "$MOSHI_HOOK" install </dev/null
+
+if [ "$IS_MAC" = "1" ]; then
+	if [ ! -f "$LAUNCH_AGENT" ]; then
+		echo "ensure-moshi-units: installing macOS LaunchAgent via 'moshi-hook service install'"
+		"$MOSHI_HOOK" service install </dev/null || echo "ensure-moshi-units: 'moshi-hook service install' failed; continuing"
+	else
+		"$MOSHI_HOOK" service restart </dev/null || true
+	fi
+	exit 0
+fi
 
 if [ ! -f "$UNIT" ]; then
 	echo "ensure-moshi-units: no vendor unit yet, running 'moshi-hook service install'"

@@ -184,11 +184,10 @@ def validate_case(profile, work, hostname, staged, scratch, base_env, age):
         merged = json.loads(output)
         for event in events:
             expected = [{"matcher": "startup", "hooks": [custom]}] if initial else []
-            if profile != "mac":
-                expected.append({"hooks": [{
-                    "type": "command",
-                    "command": f"'{home}/.local/bin/moshi-hook' codex-hook",
-                }]})
+            expected.append({"hooks": [{
+                "type": "command",
+                "command": f"'{home}/.local/bin/moshi-hook' codex-hook",
+            }]})
             assert merged["hooks"].get(event, []) == expected, f"{label}: {event} hooks"
         if initial:
             assert merged["description"] == fixture["description"], label

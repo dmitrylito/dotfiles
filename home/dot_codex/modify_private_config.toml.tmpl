@@ -130,6 +130,14 @@ def configure_terminal_transcript(config):
     terminal["collapse_turn_details"] = True
 
 
+def disable_daemon_auto_start(config):
+    # Codex's shared background server merges all sessions into one terminal,
+    # breaking Moshi Chat View / approval routing per pane.
+    if "features" not in config:
+        config["features"] = tomlkit.table()
+    config["features"]["daemon_auto_start"] = False
+
+
 live_text = strip_retired_servers(sys.stdin.read())
 baseline_text = strip_retired_servers(read_baseline())
 
@@ -138,6 +146,7 @@ if not live_text.strip():
     remove_unsupported_settings(baseline)
     configure_ops_center(baseline)
     configure_terminal_transcript(baseline)
+    disable_daemon_auto_start(baseline)
     trust_home(baseline)
     sys.stdout.write(tomlkit.dumps(baseline))
     raise SystemExit(0)
@@ -155,5 +164,6 @@ remove_retired_servers(live)
 remove_unsupported_settings(live)
 configure_ops_center(live)
 configure_terminal_transcript(live)
+disable_daemon_auto_start(live)
 trust_home(live)
 sys.stdout.write(tomlkit.dumps(live))
