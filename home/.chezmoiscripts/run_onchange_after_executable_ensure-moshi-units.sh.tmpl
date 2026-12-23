@@ -82,6 +82,9 @@ fi
 "$MOSHI_HOOK" install </dev/null
 
 if [ "$IS_MAC" = "1" ]; then
+	# Tailscale SSH forwards gateway traffic from root-owned sockets whose UID
+	# macOS hides from non-root pcblist_n lookups; without this localguard drops them.
+	"$MOSHI_HOOK" set allow-other-users on </dev/null
 	if [ ! -f "$LAUNCH_AGENT" ]; then
 		echo "ensure-moshi-units: installing macOS LaunchAgent via 'moshi-hook service install'"
 		"$MOSHI_HOOK" service install </dev/null || echo "ensure-moshi-units: 'moshi-hook service install' failed; continuing"
