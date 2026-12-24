@@ -4,5 +4,5 @@ Description=Save the Minecraft world and player data
 [Service]
 Type=oneshot
 ExecCondition=/usr/bin/bash -c '[ "$(/usr/bin/docker inspect -f "{{.State.Running}}" minecraft-vanilla 2>/dev/null)" = "true" ]'
-ExecStart=/usr/bin/docker exec minecraft-vanilla rcon-cli save-all flush
+ExecStart=/usr/bin/docker exec minecraft-vanilla rcon-cli save-all
 TimeoutStartSec=45s
