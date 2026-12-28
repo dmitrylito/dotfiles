@@ -164,7 +164,7 @@ def validate_case(profile, work, hostname, staged, scratch, base_env, age):
     else:
         codex = tomllib.loads(state[".codex/config.toml"]["contents"])
         ops_mcp = codex["mcp_servers"]["ops-center"]
-        assert ops_mcp["url"] == "https://ops.dlco.us/mcp", label
+        assert ops_mcp["url"] == "http://127.0.0.1:8052/mcp", label
         assert ops_mcp["enabled"] is True, label
         assert ops_mcp["http_headers"]["Authorization"] == "Bearer validation-only-ops-token", label
     settings = json.loads(state[".claude/settings.json"]["contents"])

@@ -113,7 +113,7 @@ def configure_ops_center(config):
     if "mcp_servers" not in config:
         config["mcp_servers"] = tomlkit.table(is_super_table=True)
     server = tomlkit.table()
-    server["url"] = "https://ops.dlco.us/mcp"
+    server["url"] = "http://127.0.0.1:8052/mcp"
     server["enabled"] = True
     server["startup_timeout_sec"] = 20
     server["tool_timeout_sec"] = 120
