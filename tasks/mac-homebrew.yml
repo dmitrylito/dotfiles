@@ -1,0 +1,38 @@
+---
+- name: Read mac brew taps, formulae and cask lists
+  ansible.builtin.set_fact:
+    mac_brew_taps: "{{ lookup('file', mac_taps_file).splitlines() | reject('match', '^#') | reject('match', '^$') | list }}"
+    mac_brew_packages: "{{ lookup('file', mac_brew_file).splitlines() | reject('match', '^#') | reject('match', '^$') | list }}"
+    mac_brew_casks: "{{ lookup('file', mac_cask_file).splitlines() | reject('match', '^#') | reject('match', '^$') | list }}"
+
+# homebrew_tap takes a list; looping it ran a separate brew process per tap
+- name: Add macOS Homebrew taps
+  community.general.homebrew_tap:
+    name: "{{ mac_brew_taps }}"
+    state: present
+  when: mac_brew_taps | length > 0
+
+- name: Install macOS Homebrew packages
+  community.general.homebrew:
+    name: "{{ mac_brew_packages }}"
+    state: present
+  when: mac_brew_packages | length > 0
+
+# Must precede the cask install: an untrusted third-party cask is a hard
+# load failure, not a prompt. Empty loop => no module invocation.
+- name: Trust third-party macOS casks
+  ansible.builtin.command:
+    cmd: "brew trust --cask {{ item }}"
+  loop: "{{ mac_third_party_casks | reject('in', st.brew_trust) | list }}"
+  changed_when: true
+
+- name: Install macOS Homebrew casks
+  community.general.homebrew_cask:
+    name: "{{ mac_brew_casks }}"
+    state: present
+    # Homebrew refuses a cask when its app already exists in
+    # /Applications but is not yet registered as installed. Adopt
+    # identical existing artifacts instead of failing the whole run.
+    install_options:
+      - adopt
+  when: mac_brew_casks | length > 0

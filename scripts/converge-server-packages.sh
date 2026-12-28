@@ -42,6 +42,9 @@ fi
 
 runuser -u "$login_user" -- git -C "$source_dir" pull --ff-only --quiet
 
+host_short=$(uname -n)
+host_short=${host_short%%.*}
+
 desired_hash=$(
   {
     sha256sum \
@@ -51,7 +54,7 @@ desired_hash=$(
       "$source_dir/scripts/reconcile-server-package-set.sh" \
       "$source_dir/scripts/server-limine.sh"
     for filename in added-pacman.txt added-aur.txt excluded-pacman.txt; do
-      host_file="$source_dir/packages/server/hosts/$(hostname -s)/$filename"
+      host_file="$source_dir/packages/server/hosts/$host_short/$filename"
       if [[ -f $host_file ]]; then sha256sum "$host_file"; fi
     done
   } | sha256sum | cut -d' ' -f1

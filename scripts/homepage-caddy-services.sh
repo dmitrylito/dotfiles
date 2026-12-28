@@ -11,6 +11,8 @@ set -euo pipefail
 category=$1
 if [[ -n ${2:-} ]]; then
     caddyfile=$2
+elif [[ -r $HOME/komodo/repos/dlco-infra/shared/caddy/Caddyfile ]]; then
+    caddyfile=$HOME/komodo/repos/dlco-infra/shared/caddy/Caddyfile
 elif [[ -r $HOME/komodo/stacks/caddy-dlco3/shared/caddy/Caddyfile ]]; then
     caddyfile=$HOME/komodo/stacks/caddy-dlco3/shared/caddy/Caddyfile
 else

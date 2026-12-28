@@ -29,6 +29,7 @@ set -euo pipefail
 {{- end }}
 {{- end }}
 {{- else if eq (.profile | lower) "mac" }}
+# tasks/mac-homebrew.yml: {{ include (joinPath $.chezmoi.workingTree "tasks/mac-homebrew.yml") | sha256sum }}
 # packages/mac/brew.txt: {{ include (joinPath $.chezmoi.workingTree "packages/mac/brew.txt") | sha256sum }}
 # packages/mac/casks.txt: {{ include (joinPath $.chezmoi.workingTree "packages/mac/casks.txt") | sha256sum }}
 # packages/mac/taps.txt: {{ include (joinPath $.chezmoi.workingTree "packages/mac/taps.txt") | sha256sum }}

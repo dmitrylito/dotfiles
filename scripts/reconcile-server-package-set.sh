@@ -90,6 +90,19 @@ while mapfile -t prunable < <(list_prunable) && (( ${#prunable[@]} )); do
   pacman -Rns --noconfirm "${prunable[@]}"
 done
 
+# Drop broken enablement symlinks left behind by uninstalled packages so
+# systemd doesn't keep failed/not-found units around.
+mapfile -t broken_units < <(find /etc/systemd/system -maxdepth 2 -path '/etc/systemd/system/*.wants/*' -xtype l 2>/dev/null || true)
+if (( ${#broken_units[@]} )); then
+  printf 'Removing stale systemd unit links: %s\n' "${broken_units[*]}"
+  rm -f -- "${broken_units[@]}"
+  systemctl daemon-reload
+fi
+mapfile -t notfound_failed < <(systemctl --failed --no-legend --plain 2>/dev/null | awk '$2 == "not-found" {print $1}')
+if (( ${#notfound_failed[@]} )); then
+  systemctl reset-failed "${notfound_failed[@]}" 2>/dev/null || true
+fi
+
 # Anything undeclared that remains is a hard dependency of a retained package.
 # Keep the package but canonicalize its reason so the inventory generator does
 # not publish it as user intent on this host.

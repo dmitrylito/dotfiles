@@ -19,6 +19,7 @@ fwupd
 fzf
 ghostty-terminfo
 git
+inetutils
 intel-ucode
 jq
 kmscon
