@@ -22,7 +22,11 @@ def is_moshi_command(command):
     return token.rsplit("/", 1)[-1] in MOSHI_BINARIES
 
 
-def without_moshi(groups):
+def is_legacy_herdr_command(command):
+    return isinstance(command, str) and "herdr-agent-state.sh" in command
+
+
+def without_managed(groups):
     kept = []
     for group in groups if isinstance(groups, list) else []:
         if not isinstance(group, dict):
@@ -37,7 +41,10 @@ def without_moshi(groups):
             for entry in entries
             if not (
                 isinstance(entry, dict)
-                and is_moshi_command(entry.get("command"))
+                and (
+                    is_moshi_command(entry.get("command"))
+                    or is_legacy_herdr_command(entry.get("command"))
+                )
             )
         ]
         if remaining:
@@ -63,8 +70,16 @@ for event in EVENTS:
     if event in hooks and not isinstance(hooks[event], list):
         raise SystemExit(f"Codex {event} hooks must be a list; refusing to overwrite")
 
+for event in list(hooks.keys()):
+    if event not in EVENTS and isinstance(hooks[event], list):
+        cleaned = without_managed(hooks[event])
+        if cleaned:
+            hooks[event] = cleaned
+        else:
+            hooks.pop(event, None)
+
 for event in EVENTS:
-    groups = without_moshi(hooks.get(event))
+    groups = without_managed(hooks.get(event))
     if MOSHI_ENABLED:
         groups.append(
             {"hooks": [{"command": MOSHI_COMMAND, "type": "command"}]}

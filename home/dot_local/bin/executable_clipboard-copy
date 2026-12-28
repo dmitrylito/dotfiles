@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ -z ${SSH_TTY:-}${SSH_CONNECTION:-}${HERDR_PANE_ID:-} ]]; then
+if [[ -z ${SSH_TTY:-}${SSH_CONNECTION:-}${HC_TERMINAL_ID:-} ]]; then
   if [[ -n ${WAYLAND_DISPLAY:-} ]] && command -v wl-copy >/dev/null 2>&1; then
     exec wl-copy
   elif command -v pbcopy >/dev/null 2>&1; then

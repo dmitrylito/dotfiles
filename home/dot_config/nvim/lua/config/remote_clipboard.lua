@@ -42,7 +42,7 @@ end
 
 function M.setup()
   local in_ssh = vim.env.SSH_TTY ~= nil or vim.env.SSH_CONNECTION ~= nil
-  local in_herdr = vim.env.HERDR_PANE_ID ~= nil or ancestor_process_named("herdr")
+  local in_herdr = vim.env.HC_TERMINAL_ID ~= nil or ancestor_process_named("herdr")
 
   if not (in_ssh or in_herdr) then
     return

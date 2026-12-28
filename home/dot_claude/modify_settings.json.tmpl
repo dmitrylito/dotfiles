@@ -473,6 +473,21 @@ def is_worktree_group(group):
     )
 
 
+def is_legacy_herdr_group(group):
+    entries = group.get("hooks") if isinstance(group, dict) else None
+    return isinstance(entries, list) and any(
+        isinstance(e, dict) and "herdr-agent-state.sh" in str(e.get("command", ""))
+        for e in entries
+    )
+
+
+def strip_legacy_herdr_hooks(hooks):
+    for groups in hooks.values():
+        if isinstance(groups, list):
+            groups[:] = [g for g in groups if not is_legacy_herdr_group(g)]
+    return hooks
+
+
 def enforce_worktree_hooks(hooks):
     for groups in hooks.values():
         if isinstance(groups, list):
@@ -573,6 +588,7 @@ enforce_style_hooks(current["hooks"])
 enforce_program_status_hooks(current["hooks"])
 enforce_nvim_follow_hooks(current["hooks"])
 enforce_worktree_hooks(current["hooks"])
+strip_legacy_herdr_hooks(current["hooks"])
 enforce_scalars(current, ENFORCED_SCALARS)
 remove_keys(current, REMOVED_KEYS)
 enforce_disabled_plugins(current, DISABLED_PLUGINS)

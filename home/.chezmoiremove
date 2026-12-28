@@ -50,7 +50,13 @@
 Library/LaunchAgents/com.dmitrylito.lid-guard.plist
 .local/share/applications/Youtube.desktop
 .local/share/applications/icons/Youtube.png
-.config/herdr/config.toml
+.config/herdr
+.local/state/herdr
+.local/state/herdr-agent-tabs
+.claude/hooks/herdr-agent-state.sh
+.codex/herdr-agent-state.sh
+.gemini/config/hooks/herdr-agent-state.sh
+.local/bin/agy
 .config/zsh/chezmoi-autoupdate.zsh
 .claude/output-styles/Terse.md
 .local/bin/ghostty-run
