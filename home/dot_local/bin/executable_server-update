@@ -184,8 +184,12 @@ fi
 # restores the managed shape on top.
 moshi_update() {
   local hook=$HOME/.local/bin/moshi-hook
+  local managed=() target
+  for target in "$HOME/.claude/settings.json" "$HOME/.codex/hooks.json"; do
+    [[ -n $(chezmoi managed --include=files --path-style=absolute "$target" 2>/dev/null || true) ]] && managed+=("$target")
+  done
   "$hook" update && "$hook" install &&
-    chezmoi apply --exclude=scripts "$HOME/.claude/settings.json" "$HOME/.codex/hooks.json" &&
+    { (( ${#managed[@]} == 0 )) || chezmoi apply --exclude=scripts "${managed[@]}"; } &&
     systemctl --user try-restart moshi-hook.service
 }
 if [[ -x $HOME/.local/bin/moshi-hook ]]; then

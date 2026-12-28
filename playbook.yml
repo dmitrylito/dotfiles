@@ -295,16 +295,13 @@
         # this cost a mirror round trip plus ~570ms of local database parsing on
         # every single server run.
         - name: Refresh package databases now that archzfs is configured
-          community.general.pacman:
-            update_cache: true
+          ansible.builtin.command:
+            argv: [pacman, -Sy, --noconfirm]
           when: archzfs_repo is changed or not st.archzfs_key
 
         - name: Install ZFS from archzfs (prebuilt, matched to linux-lts)
-          community.general.pacman:
-            name:
-              - zfs-linux-lts
-              - zfs-utils
-            state: present
+          ansible.builtin.command:
+            argv: [pacman, -S, --needed, --noconfirm, zfs-linux-lts, zfs-utils]
           when: "'zfs-linux-lts' not in installed_packages or 'zfs-utils' not in installed_packages"
 
     # =========================================================================
@@ -320,19 +317,17 @@
     # upgrade AUR packages below after yay is known to exist. Splitting the two
     # lets a new server bootstrap yay without attempting to run it as root.
     - name: Upgrade all repository packages (server)
-      community.general.pacman:
-        update_cache: true
-        upgrade: true
+      ansible.builtin.command:
+        argv: [pacman, -Syu, --noconfirm]
+      register: pacman_upgrade
+      changed_when: "'there is nothing to do' not in pacman_upgrade.stdout"
       when: p == 'server'
 
     # --ask=4 (ALPM_QUESTION_CONFLICT_PKG) lets pacman confirm package
     # replacements like vi -> ex-vi-compat under --noconfirm.
     - name: Install missing native packages ({{ pacman_missing | default([]) | join(', ') }})
-      community.general.pacman:
-        name: "{{ pacman_missing }}"
-        state: present
-        update_cache: true
-        extra_args: --ask=4
+      ansible.builtin.command:
+        argv: "{{ ['pacman', '-Sy', '--needed', '--noconfirm', '--ask=4', '--'] + pacman_missing }}"
       when: pacman_missing | default([]) | length > 0
 
     # Install missing AUR packages independently so one broken PKGBUILD or
@@ -344,9 +339,9 @@
         - p == 'server' or aur_missing | default([]) | length > 0
       block:
         - name: Ensure base-devel is installed (required for makepkg)
-          community.general.pacman:
-            name: base-devel
-            state: present
+          ansible.builtin.command:
+            argv: [pacman, -S, --needed, --noconfirm, base-devel]
+          when: "'base-devel' not in installed_packages"
 
         - name: Allow the AUR build user to invoke pacman temporarily
           ansible.builtin.copy:
@@ -552,9 +547,8 @@
           when: ((removal_filter.stdout | default('{}') | from_json).blocked | default({})) | length > 0
 
         - name: Remove unwanted packages ({{ ((removal_filter.stdout | default('{}') | from_json).removable | default([])) | join(', ') }})
-          community.general.pacman:
-            name: "{{ (removal_filter.stdout | from_json).removable }}"
-            state: absent
+          ansible.builtin.command:
+            argv: "{{ ['pacman', '-R', '--noconfirm', '--'] + (removal_filter.stdout | from_json).removable }}"
           when: ((removal_filter.stdout | default('{}') | from_json).removable | default([])) | length > 0
 
     # Every server boots Limine into the linux-lts UKI; the UKI embeds

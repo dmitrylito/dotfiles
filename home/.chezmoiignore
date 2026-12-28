@@ -247,6 +247,12 @@ docker-appdata/
 .codex/packages/
 {{ end }}
 
+{{ if and (eq $profile "server") (ne .chezmoi.hostname "DLCO-1") }}
+# Headless worker servers carry no AI runtimes, uv, or carapace.
+.codex/
+.config/carapace/
+{{ end }}
+
 {{ if or (ne $profile "server") (ne .chezmoi.hostname "DLCO-1") }}
 .config/secrets/gluetun.env
 .config/secrets/komodo.env

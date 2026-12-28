@@ -158,11 +158,15 @@ def validate_case(profile, work, hostname, staged, scratch, base_env, age):
         komodo_env = state[".config/secrets/komodo.env"]["contents"]
         assert "KOMODO_URL=https://komodo.example.invalid" in komodo_env and "KOMODO_API_KEY=validation-only-key" in komodo_env and "KOMODO_API_SECRET=validation-only-secret" in komodo_env and "<no value>" not in komodo_env, label
     assert "docker-appdata/homepage/services.yaml" not in state, label
-    codex = tomllib.loads(state[".codex/config.toml"]["contents"])
-    ops_mcp = codex["mcp_servers"]["ops-center"]
-    assert ops_mcp["url"] == "https://ops.dlco.us/mcp", label
-    assert ops_mcp["enabled"] is True, label
-    assert ops_mcp["http_headers"]["Authorization"] == "Bearer validation-only-ops-token", label
+    if profile == "server" and hostname != "DLCO-1":
+        assert ".codex/config.toml" not in state, label
+        assert ".config/carapace/specs" not in state, label
+    else:
+        codex = tomllib.loads(state[".codex/config.toml"]["contents"])
+        ops_mcp = codex["mcp_servers"]["ops-center"]
+        assert ops_mcp["url"] == "https://ops.dlco.us/mcp", label
+        assert ops_mcp["enabled"] is True, label
+        assert ops_mcp["http_headers"]["Authorization"] == "Bearer validation-only-ops-token", label
     settings = json.loads(state[".claude/settings.json"]["contents"])
     assert any(f"under {home} with" in rule for rule in settings["autoMode"]["allow"]), label
     hook_modifier = run(

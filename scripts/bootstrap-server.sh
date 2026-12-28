@@ -77,7 +77,7 @@ if [[ -f $state_dir/prepared ]]; then
 fi
 
 if select_step "Install bootstrap dependencies"; then
-  sudo pacman -Syu --needed --noconfirm git openssh curl jq python python-uv ansible tailscale dbus rsync
+  sudo pacman -Syu --needed --noconfirm git openssh curl jq python python-uv ansible-core tailscale dbus rsync
 fi
 if select_step "Enable SSH and Tailscale networking"; then
   sudo systemctl enable --now sshd.service tailscaled.service

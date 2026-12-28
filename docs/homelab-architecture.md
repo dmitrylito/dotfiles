@@ -43,8 +43,7 @@ across all nodes 2026-12-21.
 - **LAN VIP (`192.168.0.3`):** Keepalived VRRP across DLCO-3 (priority 150,
   primary), DLCO-1 (priority 100), and DLCO-2 (priority 50).
 - **Private admin names (`*.init.dlco.us`):** served by Caddy over Tailscale
-  (`komodo`, `adguard`, `adguard2`, `omada`, `kuma`/`uptime`, `torrent`,
-  `dlco1`/`dlco2`/`dlco3` Cockpit).
+  (`komodo`, `adguard`, `adguard2`, `omada`, `kuma`/`uptime`, `torrent`).
 - **Komodo GitHub webhook (`komodo-hook.dlco.us`):** public Caddy route forwarding
   only `/listener/*` to `192.168.0.13:9120` (all other paths return `404`),
   verified by `KOMODO_WEBHOOK_SECRET`.
@@ -116,7 +115,7 @@ across all nodes 2026-12-21.
   - `cer-staging` (`~/Projects/cer-backend/docker/`): `:18001` + postgres.
 - **Host services:** `periphery.service`, `minecraft-save.timer` (Docker RCON save),
   `kuma-heartbeat.timer`, Claude Code Remote Control (`claude-rc`), Samba,
-  Cockpit + PCP, nightly `import-db` cron.
+  nightly `import-db` cron.
 
 ### DLCO-2 (`192.168.0.12`)
 
@@ -129,8 +128,7 @@ across all nodes 2026-12-21.
   - `adguard-dlco2`: secondary **AdGuard Home** (`192.168.0.12:53`, `[::]:53`,
     Web UI `:3008`; firewalld `dns` + `3008/tcp`) + `adguardhome-sync` (syncs
     from `DLCO-3` `192.168.0.13:3008` every 15 min using `~/.config/secrets/adguard.env`).
-- **Host services:** `periphery.service`, `kuma-heartbeat.timer` (monitors `vspc`),
-  Cockpit + `cockpit-machines` (`:9090`).
+- **Host services:** `periphery.service`, `kuma-heartbeat.timer` (monitors `vspc`).
 
 ### DLCO-3 (`192.168.0.13`)
 
@@ -159,7 +157,7 @@ across all nodes 2026-12-21.
     Nightly Google Drive DB dump runs via `cer-production-dump.timer` on `DLCO-3` against the live Patroni leader.
   - `cdl-webapp` (`~/Projects/cdl-webapp/`): `:18200`.
   - `vsl-supabase` (`~/vsl-supabase/`): `:18100`.
-- **Host services:** `periphery.service`, `media-downloads.service` (SSHFS), Cockpit (`:9090`).
+- **Host services:** `periphery.service`, `media-downloads.service` (SSHFS).
 
 ## Configuration & package management
 
@@ -170,13 +168,15 @@ across all nodes 2026-12-21.
   those lists trigger root-owned `chezmoi-server-package-converge.service`,
   which runs `playbook.yml` and prunes undeclared explicit leaves.
 - **Deliberate server exclusions:**
-  - Dropped from shared server set: `podman-compose`, `cockpit-podman` (Podman retired),
-    `bluez`, `bluez-utils`, `cups`, `cups-filters`, mainline `linux`/`linux-headers`
-    (all servers boot `linux-lts`), `noto-fonts`.
-  - Scoped to DLCO-1 only (`hosts/DLCO-1/added-pacman.txt`): `zfs-linux-lts`,
-    `zfs-utils`, `samba`, `gdal`, `geos`, `imagemagick`, `libvips`, `chromium`.
-  - Scoped to DLCO-2 only (`hosts/DLCO-2/added-pacman.txt`): `cockpit-machines`.
-  - Excluded on DLCO-2 (`hosts/DLCO-2/excluded-pacman.txt`): `nvidia-open-lts`,
-    `nvidia-container-toolkit` (GPUs are VFIO-bound).
-  - Excluded on DLCO-3 (`hosts/DLCO-3/excluded-pacman.txt`): `intel-ucode`,
-    `nvidia-open-lts`, `nvidia-container-toolkit` (AMD CPU/iGPU).
+  - Dropped from shared server set: `cockpit` + all `cockpit-*` plugins, `pcp`,
+    `udisks2-lvm2` (replaced by `fleet` CLI/TUI + Komodo; no LVM2 on any node),
+    `ansible` collections mega-package (replaced by `ansible-core`), `podman-compose`,
+    `cockpit-podman` (Podman retired), `bluez`, `bluez-utils`, `cups`, `cups-filters`,
+    mainline `linux`/`linux-headers` (all servers boot `linux-lts`), `noto-fonts`.
+  - Scoped to DLCO-1 only (`hosts/DLCO-1/added-{pacman,aur}.txt`): `zfs-linux-lts`,
+    `zfs-utils`, `samba`, `gdal`, `geos`, `imagemagick`, `libvips`, `chromium`,
+    `linux-lts-headers`, `mise`, `python-uv`, `cronie`, `carapace-bin`, plus dev/AI/NVIDIA packages.
+  - Scoped to DLCO-2 only (`hosts/DLCO-2/added-pacman.txt`): `edk2-ovmf`, `libvirt`,
+    `qemu-base`, `virt-install`.
+  - Excluded on DLCO-2 (`hosts/DLCO-2/excluded-pacman.txt`): `docker-buildx`.
+  - Excluded on DLCO-3 (`hosts/DLCO-3/excluded-pacman.txt`): `intel-ucode` (AMD CPU/iGPU).

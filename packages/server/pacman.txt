@@ -1,16 +1,11 @@
 # Explicitly installed native packages (auto-generated, do not edit by hand)
 # Regenerate with: scripts/update_server_package_lists.sh
-ansible
+ansible-core
 base
 base-devel
 bat
 btop
 chezmoi
-cockpit
-cockpit-files
-cockpit-pacman
-cockpit-storaged
-cronie
 dmidecode
 docker
 docker-buildx
@@ -30,20 +25,16 @@ kmscon
 limine
 linux-firmware
 linux-lts
-linux-lts-headers
 lsof
 man-db
-mise
 mosh
 ncdu
 networkmanager
 openbsd-netcat
 openssh
 pacman-contrib
-pcp
 pigz
 pv
-python-uv
 rsync
 smartmontools
 starship
@@ -51,8 +42,6 @@ sudo
 tailscale
 terminus-font
 time
-udisks2
-udisks2-lvm2
 wget
 zoxide
 zram-generator

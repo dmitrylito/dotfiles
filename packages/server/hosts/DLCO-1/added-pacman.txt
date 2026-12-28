@@ -1,6 +1,7 @@
 ast-grep
 bob
 chromium
+cronie
 direnv
 ffmpeg
 gdal
@@ -12,11 +13,14 @@ imagemagick
 lazydocker
 lazygit
 libvips
+linux-lts-headers
 lua
+mise
 nvidia-container-toolkit
 nvidia-open-lts
 nvtop
 python-pip
+python-uv
 ripgrep-all
 samba
 ttf-jetbrains-mono-nerd
