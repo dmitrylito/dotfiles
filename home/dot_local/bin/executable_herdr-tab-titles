@@ -4,6 +4,8 @@
 # For Antigravity, prefers OSC 7501 status.title (already clean, and populated on remote
 # sessions even when the terminal's OSC title is empty or "agy"), falling back to the
 # terminal title with any "… · Antigravity CLI · " prefix stripped.
+# Simplifies verbose titles by dropping the redundant space name and leading filler verbs
+# so the subject fits cleanly in narrow sidebar rows.
 #
 # Usage:
 #   herdr-tab-titles          reconcile forever (herdr-tab-titles.service on Linux,
@@ -36,6 +38,28 @@ GENERIC_AGY = {"", "agy", "antigravity", "antigravity cli"}
 AGENTS_PAGE = re.compile(r"(^|· )claude agents$")
 AGY_PREFIX = re.compile(r"^(?:.*·\s*)?antigravity(?:\s+cli)?(?:\s*·\s*(.*))?$", re.IGNORECASE)
 PATH_PREFIX = re.compile(r"^[^\w~/]*([~/]|[A-Za-z]:\\)", re.UNICODE)
+LEADING_FILLER = re.compile(
+    r"^(?:"
+    r"set(?:ting)?\s+up|look(?:ing)?\s+into|work(?:ing)?\s+on|help(?:ing)?\s+with|"
+    r"add(?:ing)?|analyz(?:e|ing)|build(?:ing)?|check(?:ing)?|configur(?:e|ing)|"
+    r"creat(?:e|ing)|debug(?:ging)?|design(?:ing)?|explor(?:e|ing)|fix(?:ing)?|"
+    r"implement(?:ing)?|import(?:ing)?|investigat(?:e|ing)|optimiz(?:e|ing)|"
+    r"organiz(?:e|ing)|refactor(?:ing)?|review(?:ing)?|troubleshoot(?:ing)?|"
+    r"understand(?:ing)?|updat(?:e|ing)"
+    r")\s+(?:(?:the|a|an)\s+)?",
+    re.IGNORECASE,
+)
+FILLER_ONLY = {
+    "a", "an", "and", "for", "from", "in", "into", "of", "on", "the", "to", "with",
+    "add", "adding", "analyze", "analyzing", "build", "building", "check", "checking",
+    "configure", "configuring", "create", "creating", "debug", "debugging",
+    "design", "designing", "explore", "exploring", "fix", "fixing", "help", "helping",
+    "implement", "implementing", "import", "importing", "investigate", "investigating",
+    "look", "looking", "optimize", "optimizing", "organize", "organizing",
+    "refactor", "refactoring", "review", "reviewing", "set", "setting",
+    "troubleshoot", "troubleshooting", "understand", "understanding",
+    "update", "updating", "work", "working",
+}
 
 
 def run_json(*args):
@@ -69,24 +93,68 @@ def antigravity_title(info):
     return None if candidate.lower() in GENERIC_AGY else candidate
 
 
-def session_title(address, app):
+def simplify_title(title, space_name=None):
+    result = re.sub(r"\s+", " ", title).strip()
+    if not result:
+        return result
+    orig = result
+    keep_filler = False
+
+    if space_name:
+        tokens = [t for t in re.split(r"[\s_-]+", space_name.strip()) if t]
+        if sum(len(t) for t in tokens) >= 3:
+            space_pat = r"[\s_-]+".join(re.escape(t) for t in tokens)
+            stripped = re.sub(
+                rf"(?:^|\s)(?:(?:in|for|on|to|of|from)\s+)?(?:the\s+)?{space_pat}(?:\s*[:\-·])?(?=$|\s)",
+                " ",
+                result,
+                count=1,
+                flags=re.IGNORECASE,
+            )
+            stripped = re.sub(r"\s+", " ", stripped).strip(" :-·")
+            if stripped != result:
+                remaining_words = re.findall(r"[A-Za-z0-9]+", stripped.lower())
+                if remaining_words and any(w not in FILLER_ONLY for w in remaining_words):
+                    result = stripped
+                else:
+                    keep_filler = True
+
+    if not keep_filler:
+        trimmed = LEADING_FILLER.sub("", result, count=1).strip(" :-·")
+        if trimmed and trimmed != result and len(trimmed.split()) >= 2:
+            result = trimmed
+
+    if result != orig and result and result[0].islower() and not any(c.isupper() for c in result.split()[0][1:]):
+        result = result[0].upper() + result[1:]
+
+    return result
+
+
+def session_title(address, app, space_name=None):
     info = run_json("hc", "get", "--json", address)
     if app == "antigravity":
-        return antigravity_title(info)
-    title = GLYPH.sub("", info.get("title") or "").strip()
+        title = antigravity_title(info)
+        return simplify_title(title, space_name) if title else None
+    raw = (info.get("title") or "").strip()
+    if PATH_PREFIX.match(raw) or "@" in raw:
+        return None
+    title = GLYPH.sub("", raw).strip()
     if AGENTS_PAGE.search(title.lower()):
         return "agents"
-    return None if title.lower() in GENERIC_CLAUDE else title
+    if title.lower() in GENERIC_CLAUDE:
+        return None
+    return simplify_title(title, space_name)
 
 
 def reconcile():
     for space in run_json("herdr-app", "ls")["spaces"]:
+        space_name = space.get("name")
         for tab in space["tabs"]:
             agent = next((t for t in tab["terminals"] if t.get("app") in SUPPORTED_APPS), None)
             if not agent:
                 continue
             try:
-                title = session_title(agent["terminal"], agent["app"])
+                title = session_title(agent["terminal"], agent["app"], space_name)
                 if title and title != tab["name"]:
                     run_json("herdr-app", "do", "tab.rename", "--id", tab["id"], "--name", title)
                     print(f"{tab['id']}: {title}", flush=True)
