@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
-# Name Herdr app tabs after the Claude Code session running in them: the terminal title
-# Claude sets (its session name or topic), minus the leading status glyph.
+# Name Herdr app tabs after the Claude Code or Antigravity (agy) session running in them.
+# For Claude Code, uses the OSC terminal title minus the leading status glyph.
+# For Antigravity, prefers OSC 7501 status.title (already clean, and populated on remote
+# sessions even when the terminal's OSC title is empty or "agy"), falling back to the
+# terminal title with any "… · Antigravity CLI · " prefix stripped.
 #
 # Usage:
 #   herdr-tab-titles          reconcile forever (herdr-tab-titles.service on Linux,
@@ -11,9 +14,9 @@
 #   HERDR_TAB_TITLES_INTERVAL  seconds between fallback passes (default: 5); a title or
 #                              status change reported by `hc events` triggers a pass at once
 #
-# Every tab with a Claude Code terminal is renamed whenever its title differs, so a name
-# given by hand (F2 / Alt+R) is overwritten on the next pass. Remote machines' tabs are
-# included (by the fallback pass when their core's events don't reach the local `hc events`).
+# Every tab with a supported agent terminal is renamed whenever its title differs, so a
+# name given by hand (F2 / Alt+R) is overwritten on the next pass. Remote machines' tabs
+# are included (by the fallback pass when their core's events don't reach local `hc events`).
 # In `claude agents`, the list's own title ("claude agents", "2 awaiting input · claude agents")
 # names the tab "agents".
 # Needs a running herdr-app window; passes fail quietly until one is up.
@@ -26,9 +29,13 @@ import threading
 import time
 
 INTERVAL = float(os.environ.get("HERDR_TAB_TITLES_INTERVAL", "5"))
+SUPPORTED_APPS = {"claude-code", "antigravity"}
 GLYPH = re.compile(r"^[^\w]+", re.UNICODE)
-GENERIC = {"", "claude", "claude code"}
+GENERIC_CLAUDE = {"", "claude", "claude code"}
+GENERIC_AGY = {"", "agy", "antigravity", "antigravity cli"}
 AGENTS_PAGE = re.compile(r"(^|· )claude agents$")
+AGY_PREFIX = re.compile(r"^(?:.*·\s*)?antigravity(?:\s+cli)?(?:\s*·\s*(.*))?$", re.IGNORECASE)
+PATH_PREFIX = re.compile(r"^[^\w~/]*([~/]|[A-Za-z]:\\)", re.UNICODE)
 
 
 def run_json(*args):
@@ -38,22 +45,48 @@ def run_json(*args):
     return json.loads(out.stdout)
 
 
-def session_title(address):
-    title = run_json("hc", "get", "--json", address).get("title") or ""
-    title = GLYPH.sub("", title).strip()
+def antigravity_title(info):
+    status = info.get("status")
+    status_title = status.get("title") if isinstance(status, dict) else None
+    if isinstance(status_title, str) and status_title.strip():
+        candidate = status_title.strip()
+        match = AGY_PREFIX.match(candidate)
+        if match:
+            candidate = (match.group(1) or "").strip()
+        if candidate.lower() not in GENERIC_AGY:
+            return candidate
+
+    raw = (info.get("title") or "").strip()
+    if not raw:
+        return None
+    match = AGY_PREFIX.match(raw)
+    if match:
+        candidate = (match.group(1) or "").strip()
+    else:
+        if PATH_PREFIX.match(raw) or "@" in raw:
+            return None
+        candidate = GLYPH.sub("", raw).strip()
+    return None if candidate.lower() in GENERIC_AGY else candidate
+
+
+def session_title(address, app):
+    info = run_json("hc", "get", "--json", address)
+    if app == "antigravity":
+        return antigravity_title(info)
+    title = GLYPH.sub("", info.get("title") or "").strip()
     if AGENTS_PAGE.search(title.lower()):
         return "agents"
-    return None if title.lower() in GENERIC else title
+    return None if title.lower() in GENERIC_CLAUDE else title
 
 
 def reconcile():
     for space in run_json("herdr-app", "ls")["spaces"]:
         for tab in space["tabs"]:
-            claude = next((t["terminal"] for t in tab["terminals"] if t.get("app") == "claude-code"), None)
-            if not claude:
+            agent = next((t for t in tab["terminals"] if t.get("app") in SUPPORTED_APPS), None)
+            if not agent:
                 continue
             try:
-                title = session_title(claude)
+                title = session_title(agent["terminal"], agent["app"])
                 if title and title != tab["name"]:
                     run_json("herdr-app", "do", "tab.rename", "--id", tab["id"], "--name", title)
                     print(f"{tab['id']}: {title}", flush=True)
