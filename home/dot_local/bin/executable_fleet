@@ -224,6 +224,23 @@ except Exception:
     pass
 
 load = [round(x, 2) for x in os.getloadavg()]
+mem_total_gb = None
+mem_used_gb = None
+mem_pct = None
+try:
+    mi = {}
+    for line in pathlib.Path("/proc/meminfo").read_text().splitlines():
+        parts = line.split()
+        if len(parts) >= 2 and parts[0] in ("MemTotal:", "MemAvailable:"):
+            mi[parts[0][:-1]] = int(parts[1])
+    if "MemTotal" in mi and "MemAvailable" in mi and mi["MemTotal"] > 0:
+        tot_kb = mi["MemTotal"]
+        used_kb = max(0, tot_kb - mi["MemAvailable"])
+        mem_total_gb = round(tot_kb / (1024**2), 1)
+        mem_used_gb = round(used_kb / (1024**2), 1)
+        mem_pct = round((used_kb / tot_kb) * 100, 1)
+except Exception:
+    pass
 running_kernel = os.uname().release
 modules_root = pathlib.Path("/usr/lib/modules")
 installed_kernels = []
@@ -284,6 +301,9 @@ print(json.dumps({
     "root_disk_pct": root_pct,
     "root_disk_used_gb": round(du.used / (1024**3), 1),
     "root_disk_total_gb": round(du.total / (1024**3), 1),
+    "mem_used_gb": mem_used_gb,
+    "mem_total_gb": mem_total_gb,
+    "mem_pct": mem_pct,
     "failed_system_units": failed_units(False),
     "failed_user_units": failed_units(True),
     "zfs": zfs,
@@ -383,10 +403,17 @@ def probe_komodo() -> dict[str, Any]:
     if client is None:
         return {"available": False, "note": err}
     try:
-        servers_raw = client.read("ListServers")
-        stacks_raw = client.read("ListStacks")
-        swarms_raw = client.read("ListSwarms")
-        alerts_raw = client.read("ListAlerts", {"query": {"resolved": False}, "page": 0})
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            f_servers = pool.submit(client.read, "ListServers")
+            f_stacks = pool.submit(client.read, "ListStacks")
+            f_swarms = pool.submit(client.read, "ListSwarms")
+            f_alerts = pool.submit(
+                client.read, "ListAlerts", {"query": {"resolved": False}, "page": 0}
+            )
+            servers_raw = f_servers.result()
+            stacks_raw = f_stacks.result()
+            swarms_raw = f_swarms.result()
+            alerts_raw = f_alerts.result()
     except KomodoError as exc:
         return {"available": False, "note": f"Komodo API error: {exc}"}
 
@@ -449,45 +476,68 @@ def probe_komodo() -> dict[str, Any]:
 
 
 def probe_local_repos() -> dict[str, Any]:
-    cz_status_res = run_capture(["chezmoi", "status"], timeout=10.0)
-    cz_status_lines = [ln for ln in cz_status_res.stdout.splitlines() if ln.strip()]
-    cz_git_dirty = run_capture(
-        ["git", "-C", str(CHEZMOI_DIR), "status", "--porcelain"], timeout=5.0
-    )
-    cz_dirty_lines = [ln for ln in cz_git_dirty.stdout.splitlines() if ln.strip()]
-    cz_branch = run_capture(
-        ["git", "-C", str(CHEZMOI_DIR), "rev-parse", "--abbrev-ref", "HEAD"], timeout=5.0
-    ).stdout.strip()
-    cz_sha = run_capture(
-        ["git", "-C", str(CHEZMOI_DIR), "rev-parse", "--short", "HEAD"], timeout=5.0
-    ).stdout.strip()
-
-    infra: dict[str, Any] = {"present": DLCO_INFRA_DIR.is_dir()}
-    if DLCO_INFRA_DIR.is_dir():
-        branch = run_capture(
-            ["git", "-C", str(DLCO_INFRA_DIR), "rev-parse", "--abbrev-ref", "HEAD"], timeout=5.0
-        ).stdout.strip()
-        sha = run_capture(
-            ["git", "-C", str(DLCO_INFRA_DIR), "rev-parse", "--short", "HEAD"], timeout=5.0
-        ).stdout.strip()
-        porcelain = run_capture(
-            ["git", "-C", str(DLCO_INFRA_DIR), "status", "--porcelain"], timeout=5.0
-        ).stdout.splitlines()
-        dirty_files = [ln for ln in porcelain if ln.strip()]
-        ahead_res = run_capture(
-            ["git", "-C", str(DLCO_INFRA_DIR), "rev-list", "--count", "origin/prod..HEAD"],
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        f_cz_status = pool.submit(run_capture, ["chezmoi", "status"], timeout=10.0)
+        f_cz_dirty = pool.submit(
+            run_capture, ["git", "-C", str(CHEZMOI_DIR), "status", "--porcelain"], timeout=5.0
+        )
+        f_cz_branch = pool.submit(
+            run_capture,
+            ["git", "-C", str(CHEZMOI_DIR), "rev-parse", "--abbrev-ref", "HEAD"],
             timeout=5.0,
         )
-        ahead_of_prod = int(ahead_res.stdout.strip()) if ahead_res.returncode == 0 else None
-        infra.update(
-            {
-                "branch": branch,
-                "sha": sha,
-                "dirty": bool(dirty_files),
-                "dirty_count": len(dirty_files),
-                "ahead_of_prod": ahead_of_prod,
-            }
+        f_cz_sha = pool.submit(
+            run_capture,
+            ["git", "-C", str(CHEZMOI_DIR), "rev-parse", "--short", "HEAD"],
+            timeout=5.0,
         )
+
+        infra_present = DLCO_INFRA_DIR.is_dir()
+        f_infra_branch = f_infra_sha = f_infra_dirty = f_infra_ahead = None
+        if infra_present:
+            f_infra_branch = pool.submit(
+                run_capture,
+                ["git", "-C", str(DLCO_INFRA_DIR), "rev-parse", "--abbrev-ref", "HEAD"],
+                timeout=5.0,
+            )
+            f_infra_sha = pool.submit(
+                run_capture,
+                ["git", "-C", str(DLCO_INFRA_DIR), "rev-parse", "--short", "HEAD"],
+                timeout=5.0,
+            )
+            f_infra_dirty = pool.submit(
+                run_capture,
+                ["git", "-C", str(DLCO_INFRA_DIR), "status", "--porcelain"],
+                timeout=5.0,
+            )
+            f_infra_ahead = pool.submit(
+                run_capture,
+                ["git", "-C", str(DLCO_INFRA_DIR), "rev-list", "--count", "origin/prod..HEAD"],
+                timeout=5.0,
+            )
+
+        cz_status_lines = [ln for ln in f_cz_status.result().stdout.splitlines() if ln.strip()]
+        cz_dirty_lines = [ln for ln in f_cz_dirty.result().stdout.splitlines() if ln.strip()]
+        cz_branch = f_cz_branch.result().stdout.strip()
+        cz_sha = f_cz_sha.result().stdout.strip()
+
+        infra: dict[str, Any] = {"present": infra_present}
+        if infra_present:
+            assert f_infra_branch and f_infra_sha and f_infra_dirty and f_infra_ahead
+            branch = f_infra_branch.result().stdout.strip()
+            sha = f_infra_sha.result().stdout.strip()
+            dirty_files = [ln for ln in f_infra_dirty.result().stdout.splitlines() if ln.strip()]
+            ahead_res = f_infra_ahead.result()
+            ahead_of_prod = int(ahead_res.stdout.strip()) if ahead_res.returncode == 0 else None
+            infra.update(
+                {
+                    "branch": branch,
+                    "sha": sha,
+                    "dirty": bool(dirty_files),
+                    "dirty_count": len(dirty_files),
+                    "ahead_of_prod": ahead_of_prod,
+                }
+            )
 
     return {
         "chezmoi": {
