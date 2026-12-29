@@ -20,7 +20,8 @@
 # name given by hand (F2 / Alt+R) is overwritten on the next pass. Remote machines' tabs
 # are included (by the fallback pass when their core's events don't reach local `hc events`).
 # In `claude agents`, the list's own title ("claude agents", "2 awaiting input · claude agents")
-# names the tab "agents".
+# names the tab "agents". In Antigravity without a session title (fresh or after `/clear`),
+# names the tab "antigravity".
 # Needs a running herdr-app window; passes fail quietly until one is up.
 import json
 import os
@@ -133,8 +134,11 @@ def simplify_title(title, space_name=None):
 def session_title(address, app, space_name=None):
     info = run_json("hc", "get", "--json", address)
     if app == "antigravity":
+        status = info.get("status")
+        if not isinstance(status, dict) or status.get("app") != "antigravity":
+            return None
         title = antigravity_title(info)
-        return simplify_title(title, space_name) if title else None
+        return (simplify_title(title, space_name) or "antigravity") if title else "antigravity"
     raw = (info.get("title") or "").strip()
     if PATH_PREFIX.match(raw) or "@" in raw:
         return None
