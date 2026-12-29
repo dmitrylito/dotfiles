@@ -21,3 +21,6 @@ Keep the repo's own process: worktree per phase, the repo's named agents
 (`claude --agent ops-implementer`, `cer-implementer`, ...), effort `medium` per subagents.md,
 an independent reviewer before merge, and fixes to a fresh implementer. Helpers never merge or
 deploy unless the repo's guide already authorizes it.
+
+When he asks for the "neon flow" (agy Neon on high implements, Codex reviews and fixes), use the
+`neon-flow` skill; its roles and effort replace the ones above for that task.
