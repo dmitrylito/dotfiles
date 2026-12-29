@@ -37,6 +37,7 @@ Dmitry chose these roles on 2026-12-29. Inside this flow they replace two genera
 ## When a launch goes wrong
 
 - Check `first_message.sent` in the launch output. If it is false, `hc read <name>` before sending anything again.
-- agy asks "Do you trust the contents of this project?" in every new worktree, even when a parent folder is trusted, and the task is not sent. Ask Dmitry to accept it in that terminal, then `hc kill` and `hc rm` it and run the same launch again so the template rules go with the task.
+- The `neon-implementer` template starts agy through `agy-worktree`, which trusts folders under `~/Projects/worktrees` (approved by Dmitry on 2026-12-29). In any other folder agy asks "Do you trust the contents of this project?" and the task is not sent: ask Dmitry to accept it, then `hc kill` and `hc rm` it and run the same launch again so the template rules go with the task.
 - Codex may show "Hooks need review", which also swallows the task (even with `first_message.sent` true). Ask Dmitry to review it, then relaunch the same way. Never accept a hook for him.
 - An idle status right after launch means the agent is still starting, not finished. Trust the report and the commit, not the status.
+- `hc send` from a helper fails while this session has a dialog open (such as "Messages from your other sessions"). If a helper is done but no report came, get it with `hc read <name>`.
