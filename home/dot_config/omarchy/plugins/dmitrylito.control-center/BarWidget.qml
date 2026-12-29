@@ -11,6 +11,7 @@ import qs.Commons as Commons
 import qs.Ui
 import "file:///usr/share/omarchy/shell/plugins/panels/audio" as OfficialAudio
 import "file:///usr/share/omarchy/shell/plugins/panels/bluetooth" as OfficialBluetooth
+import "file:///usr/share/omarchy/shell/plugins/panels/monitor" as OfficialMonitor
 import "file:///usr/share/omarchy/shell/plugins/panels/network" as OfficialNetwork
 
 BarWidget {
@@ -68,6 +69,14 @@ BarWidget {
       function close() {}
       function toggle() {}
     }
+
+    OfficialMonitor.Panel {
+      id: monitorPanel
+      bar: null
+      function open() {}
+      function close() {}
+      function toggle() {}
+    }
   }
 
   WidgetButton {
@@ -102,6 +111,15 @@ BarWidget {
       blocked: controls.editing
       onCloseRequested: root.close()
 
+      // KeyboardPanel's BorderSurface card is keyCatcher.parent (contentHolder).parent;
+      // bind its color translucent so Hyprland blurs through the card backdrop.
+      Binding {
+        target: keyCatcher.parent ? keyCatcher.parent.parent : null
+        property: "color"
+        value: Util.alpha(Commons.Color.popups.background, 0.78)
+        when: !!(keyCatcher.parent && keyCatcher.parent.parent)
+      }
+
       ControlCenter {
         id: controls
         anchors.left: parent.left
@@ -111,6 +129,7 @@ BarWidget {
         netPanel: netPanel
         btPanel: btPanel
         audioPanel: audioPanel
+        monitorPanel: monitorPanel
         colForeground: root.colForeground
         colDim: root.colDim
         colBorder: root.colBorder

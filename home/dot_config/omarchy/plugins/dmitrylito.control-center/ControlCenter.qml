@@ -15,6 +15,7 @@ import qs.Commons as Commons
 import qs.Ui
 import "file:///usr/share/omarchy/shell/plugins/panels/audio/Model.js" as AudioModel
 import "file:///usr/share/omarchy/shell/plugins/panels/bluetooth/Model.js" as BluetoothModel
+import "file:///usr/share/omarchy/shell/plugins/panels/monitor/Model.js" as MonitorModel
 
 ColumnLayout {
   id: cc
@@ -24,6 +25,7 @@ ColumnLayout {
   required property var netPanel
   required property var btPanel
   required property var audioPanel
+  required property var monitorPanel
 
   property color colForeground: Commons.Color.foreground
   property color colDim: Qt.darker(Commons.Color.foreground, 1.4)
@@ -33,7 +35,7 @@ ColumnLayout {
   property int cardRadius: Style.cornerRadius
   readonly property string fontFamily: bar ? bar.fontFamily : Style.font.family
 
-  // "", "network", "bluetooth", "output" or "input".
+  // "", "network", "bluetooth", "display", "output" or "input".
   property string expanded: ""
   // The popup's key catcher must stand down while the passphrase field has focus.
   readonly property bool editing: netPanel.passwordSsid !== ""
@@ -49,6 +51,7 @@ ColumnLayout {
       refreshDnd()
       refreshNight()
       refreshAudioAvailability()
+      monitorPanel.refresh()
     }
     syncWifiScanner()
   }
@@ -373,6 +376,28 @@ ColumnLayout {
     Quickshell.execDetached(["omarchy-shell", "-q", "nightlight", nightOn ? "enable" : "disable"])
   }
 
+  // ------------------------------------------------------------- display
+
+  readonly property var activeDisplay: monitorPanel.current
+  readonly property int displayBrightness: monitorPanel.currentBrightness
+  readonly property bool hasBrightness: displayBrightness >= 0 && !!activeDisplay
+  readonly property int activeDisplayTransform: {
+    if (!activeDisplay) return 0
+    var list = monitorPanel.displays || []
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] && list[i].name === activeDisplay.name) return (Number(list[i].transform) || 0) % 4
+    }
+    return 0
+  }
+  readonly property string activeRefreshRate: {
+    if (!activeDisplay || !activeDisplay.refreshes) return ""
+    var cur = Math.round(activeDisplay.refreshRate)
+    for (var i = 0; i < activeDisplay.refreshes.length; i++) {
+      if (Math.round(Number(activeDisplay.refreshes[i].rate)) === cur) return activeDisplay.refreshes[i].rate
+    }
+    return ""
+  }
+
   // --------------------------------------------------------------- audio
 
   readonly property var sinkRows: open && expanded === "output" ? audioPanel.rowSnapshot(audioPanel.audioSinks) : []
@@ -645,6 +670,43 @@ ColumnLayout {
         spacing: 0
       }
     }
+  }
+
+  component ChipGroup: Flow {
+    id: cg
+    property var options: []
+    property string value: ""
+    signal changed(string value)
+    Layout.fillWidth: true
+    spacing: Style.space(6)
+
+    Repeater {
+      model: cg.options
+      delegate: Button {
+        required property var modelData
+        readonly property string optVal: typeof modelData === "object" ? String(modelData.value) : String(modelData)
+        readonly property string optLabel: typeof modelData === "object" && modelData.label !== undefined ? String(modelData.label) : optVal
+        text: optLabel
+        bordered: true
+        selected: optVal === cg.value
+        foreground: cc.colForeground
+        accent: cc.colAccent
+        fontFamily: cc.fontFamily
+        fontSize: Style.font.caption
+        verticalPadding: Style.spacing.xs
+        onClicked: cg.changed(optVal)
+      }
+    }
+  }
+
+  component SectionCaption: Text {
+    Layout.fillWidth: true
+    textFormat: Text.PlainText
+    font.family: cc.fontFamily
+    font.pixelSize: Style.font.caption
+    font.bold: true
+    font.letterSpacing: 1
+    color: cc.colDim
   }
 
   component VolumeRow: RowLayout {
@@ -1121,6 +1183,202 @@ ColumnLayout {
       font.family: cc.fontFamily
       font.pixelSize: Style.font.caption
       color: cc.colDim
+    }
+  }
+
+  RowLayout {
+    Layout.fillWidth: true
+    spacing: Style.space(6)
+
+    IconButton {
+      glyph: "󰃠"
+      opacity: cc.hasBrightness ? 1 : 0.5
+      onClicked: cc.toggleExpanded("display")
+    }
+    PanelSlider {
+      bar: cc.bar
+      Layout.fillWidth: true
+      Layout.preferredHeight: Style.space(24)
+      minimum: 1
+      maximum: 100
+      step: 5
+      value: cc.hasBrightness ? cc.displayBrightness : 0
+      enabled: cc.hasBrightness
+      opacity: cc.hasBrightness ? 1 : 0.45
+      onMoved: function(v) { if (cc.activeDisplay) monitorPanel.previewBrightness(cc.activeDisplay.name, v) }
+    }
+    Text {
+      Layout.preferredWidth: Style.space(34)
+      horizontalAlignment: Text.AlignRight
+      textFormat: Text.PlainText
+      text: cc.hasBrightness ? cc.displayBrightness + "%" : "--"
+      font.family: cc.fontFamily
+      font.pixelSize: Style.font.caption
+      color: cc.colDim
+    }
+    IconButton {
+      glyph: cc.expanded === "display" ? "󰅃" : "󰅀"
+      onClicked: cc.toggleExpanded("display")
+    }
+  }
+
+  ListBox {
+    visible: cc.expanded === "display"
+    maxHeight: Style.space(340)
+
+    ColumnLayout {
+      Layout.fillWidth: true
+      Layout.margins: Style.space(6)
+      spacing: Style.space(10)
+
+      ChipGroup {
+        visible: monitorPanel.segments.length > 1
+        options: {
+          var opts = []
+          var segs = monitorPanel.segments || []
+          for (var i = 0; i < segs.length; i++)
+            opts.push({ value: segs[i].name, label: segs[i].title })
+          return opts
+        }
+        value: cc.activeDisplay ? cc.activeDisplay.name : ""
+        onChanged: function(name) { monitorPanel.selectDisplay(name) }
+      }
+
+      RowLayout {
+        visible: !!cc.activeDisplay
+        Layout.fillWidth: true
+        spacing: Style.space(6)
+
+        Text {
+          textFormat: Text.PlainText
+          text: cc.activeDisplay ? cc.activeDisplay.title : ""
+          font.family: cc.fontFamily
+          font.pixelSize: Style.font.bodySmall
+          font.bold: true
+          color: cc.colForeground
+        }
+        Item { Layout.fillWidth: true }
+        Text {
+          textFormat: Text.PlainText
+          text: cc.activeDisplay ? cc.activeDisplay.specs : ""
+          font.family: cc.fontFamily
+          font.pixelSize: Style.font.caption
+          color: cc.colDim
+          elide: Text.ElideRight
+        }
+      }
+
+      ColumnLayout {
+        visible: !!cc.activeDisplay && cc.activeDisplay.scales.length > 0
+        Layout.fillWidth: true
+        spacing: Style.space(4)
+        SectionCaption { text: "SCALE" }
+        ChipGroup {
+          options: {
+            if (!cc.activeDisplay) return []
+            var opts = []
+            for (var i = 0; i < cc.activeDisplay.scales.length; i++)
+              opts.push({ value: cc.activeDisplay.scales[i], label: cc.activeDisplay.scales[i] + "×" })
+            return opts
+          }
+          value: cc.activeDisplay && cc.activeDisplay.scaleIndex >= 0 ? cc.activeDisplay.scales[cc.activeDisplay.scaleIndex] : ""
+          onChanged: function(s) { if (cc.activeDisplay) monitorPanel.setScale(cc.activeDisplay.name, s) }
+        }
+      }
+
+      ColumnLayout {
+        visible: !!cc.activeDisplay && cc.activeDisplay.resolutions.length > 0
+        Layout.fillWidth: true
+        spacing: Style.space(4)
+        SectionCaption { text: "RESOLUTION" }
+        ChipGroup {
+          options: {
+            if (!cc.activeDisplay) return []
+            var opts = []
+            for (var i = 0; i < cc.activeDisplay.resolutions.length; i++)
+              opts.push({ value: cc.activeDisplay.resolutions[i], label: MonitorModel.resolutionLabel(cc.activeDisplay.resolutions[i]) })
+            return opts
+          }
+          value: cc.activeDisplay ? cc.activeDisplay.current : ""
+          onChanged: function(r) { if (cc.activeDisplay) monitorPanel.setResolution(cc.activeDisplay.name, r) }
+        }
+      }
+
+      ColumnLayout {
+        visible: !!cc.activeDisplay && cc.activeDisplay.refreshes.length > 0
+        Layout.fillWidth: true
+        spacing: Style.space(4)
+        SectionCaption { text: "REFRESH RATE" }
+        ChipGroup {
+          options: {
+            if (!cc.activeDisplay) return []
+            var opts = []
+            for (var i = 0; i < cc.activeDisplay.refreshes.length; i++)
+              opts.push({ value: cc.activeDisplay.refreshes[i].rate, label: cc.activeDisplay.refreshes[i].label + " Hz" })
+            return opts
+          }
+          value: cc.activeRefreshRate
+          onChanged: function(rate) { if (cc.activeDisplay) monitorPanel.setResolution(cc.activeDisplay.name, cc.activeDisplay.current + "@" + rate) }
+        }
+      }
+
+      ColumnLayout {
+        Layout.fillWidth: true
+        spacing: Style.space(4)
+        RowLayout {
+          Layout.fillWidth: true
+          SectionCaption { text: "TEXT SIZE" }
+          Text {
+            textFormat: Text.PlainText
+            text: monitorPanel.displayedTextPx() + " px"
+            font.family: cc.fontFamily
+            font.pixelSize: Style.font.caption
+            color: cc.colDim
+          }
+        }
+        PanelSlider {
+          bar: cc.bar
+          Layout.fillWidth: true
+          Layout.preferredHeight: Style.space(22)
+          minimum: 0
+          maximum: Math.max(0, monitorPanel.textSizeStops.length - 1)
+          step: 1
+          value: monitorPanel.currentTextIndex()
+          onMoved: function(v) { monitorPanel.applyTextSizeStop(v) }
+        }
+      }
+
+      ColumnLayout {
+        visible: monitorPanel.mirrorAvailable
+        Layout.fillWidth: true
+        spacing: Style.space(4)
+        SectionCaption { text: "DISPLAY MODE" }
+        ChipGroup {
+          options: [
+            { value: "extend", label: "Extend" },
+            { value: "mirror", label: "Mirror" }
+          ]
+          value: monitorPanel.mirrorEnabled ? "mirror" : "extend"
+          onChanged: function(m) { monitorPanel.setMirror(m === "mirror") }
+        }
+      }
+
+      ColumnLayout {
+        visible: !!cc.activeDisplay
+        Layout.fillWidth: true
+        spacing: Style.space(4)
+        SectionCaption { text: "ROTATION" }
+        ChipGroup {
+          options: [
+            { value: "0", label: "0°" },
+            { value: "90", label: "90°" },
+            { value: "180", label: "180°" },
+            { value: "270", label: "270°" }
+          ]
+          value: String(cc.activeDisplayTransform * 90)
+          onChanged: function(deg) { if (cc.activeDisplay) monitorPanel.setRotation(cc.activeDisplay.name, Number(deg)) }
+        }
+      }
     }
   }
 

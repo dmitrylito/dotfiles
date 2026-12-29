@@ -449,6 +449,15 @@ BarWidget {
       blocked: root.activeTab === "reminders"
       onCloseRequested: root.close()
 
+      // KeyboardPanel's BorderSurface card is keyCatcher.parent (contentHolder).parent;
+      // bind its color translucent so Hyprland blurs through the card backdrop.
+      Binding {
+        target: keyCatcher.parent ? keyCatcher.parent.parent : null
+        property: "color"
+        value: Util.alpha(Commons.Color.popups.background, 0.78)
+        when: !!(keyCatcher.parent && keyCatcher.parent.parent)
+      }
+
       ColumnLayout {
         anchors.fill: parent
         spacing: Style.space(10)

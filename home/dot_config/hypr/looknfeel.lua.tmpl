@@ -30,3 +30,10 @@ hl.config({
 -- Omarchy's default-opacity windowrule (0.985 0.96) overrides decoration
 -- opacity, so the no-transparency preference must be set on the rule too.
 o.window({ tag = "default-opacity" }, { opacity = "1 1" })
+
+-- Frosted backdrop behind translucent shell popups (Control Center / Notification Center).
+hl.layer_rule({
+	match = { namespace = "^omarchy-keyboard-panel$" },
+	blur = true,
+	ignore_alpha = 0.2,
+})
