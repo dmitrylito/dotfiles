@@ -36,6 +36,12 @@ hl.device({
 	accel_profile = "custom 0.5 0.000 0.042 0.107 0.201 0.327 0.484 0.671 0.886 1.126 1.386 1.664 1.956 2.258 2.569 2.885 3.204 3.524",
 	scroll_points = "0.5 0.000 0.020 0.054 0.103 0.170 0.253 0.351 0.462 0.585 0.719 0.860 1.007 1.160 1.315 1.473 1.631 1.790",
 })
+
+-- Hyprland rejects duplicate gestures, so unset Omarchy's non-natural defaults first.
+hl.gesture({ fingers = 3, direction = "left", action = "unset" })
+hl.gesture({ fingers = 3, direction = "right", action = "unset" })
+hl.gesture({ fingers = 3, direction = "left", action = function() hl.dispatch(hl.dsp.focus({ workspace = "r+1" })) end })
+hl.gesture({ fingers = 3, direction = "right", action = function() hl.dispatch(hl.dsp.focus({ workspace = "r-1" })) end })
 {{- end }}
 
 o.window({ class = "(Alacritty|kitty|foot)" }, { scroll_touchpad = 1.5 })
