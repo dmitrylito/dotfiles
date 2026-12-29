@@ -14,13 +14,14 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
-import Quickshell.Bluetooth
 import Quickshell.Networking
 import Quickshell.Services.Mpris
 import Quickshell.Services.Pipewire
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
+import "file:///usr/share/omarchy/shell/plugins/panels/bluetooth" as OfficialBluetooth
+import "file:///usr/share/omarchy/shell/plugins/panels/bluetooth/Model.js" as BluetoothModel
 
 ColumnLayout {
   id: cc
@@ -68,7 +69,6 @@ ColumnLayout {
 
   function refreshLists() {
     if (expanded === "network") snapshotWifi()
-    else if (expanded === "bluetooth") snapshotBluetooth()
     else if (expanded === "output" || expanded === "input") {
       if (!deviceProc.running) deviceProc.running = true
     }
@@ -355,67 +355,165 @@ ColumnLayout {
 
   // ----------------------------------------------------------- bluetooth
 
-  readonly property var adapter: Bluetooth.defaultAdapter
+  // Mount Omarchy's first-party Bluetooth panel headless so device filtering,
+  // duplicate-name grouping, pending actions, omarchy-bluetooth commands, and
+  // PipeWire audio-sink switching stay identical to the official panel. bar: null
+  // prevents its BarIconButton from registering click targets on the bar, and
+  // stubbing open/close/toggle blocks its hidden KeyboardPanel from mapping if
+  // anything invokes the omarchy.bluetooth IPC target.
+  Item {
+    visible: false
+    width: 0
+    height: 0
+    OfficialBluetooth.Panel {
+      id: btPanel
+      bar: null
+      function open() {}
+      function close() {}
+      function toggle() {}
+    }
+  }
+
+  readonly property var adapter: btPanel.adapter
   readonly property bool btOn: !!adapter && adapter.enabled
   readonly property bool btPanelActive: open && expanded === "bluetooth" && btOn
-  readonly property var btDevices: adapter && adapter.devices ? adapter.devices.values : []
+  property bool btOwesDiscoveryStop: false
   readonly property string btLabel: {
     if (!adapter) return "Unavailable"
     if (!btOn) return "Off"
+    var rows = btPanel.connectedRows || []
+    if (rows.length === 0) return "On"
     var names = []
-    for (var i = 0; i < btDevices.length; i++) {
-      var d = btDevices[i]
-      if (d && d.connected) names.push(d.name || d.deviceName || d.address)
+    for (var i = 0; i < rows.length; i++) {
+      names.push(btPanel.deviceLabel(rows[i]) || rows[i].address)
     }
-    return names.length > 0 ? names.join(", ") : "On"
+    return names.join(", ")
   }
-  property var btRows: []
+
+  readonly property var btAllRows: {
+    if (!btPanelActive) return []
+    var rows = []
+    var connected = btPanel.connectedRows || []
+    for (var c = 0; c < connected.length; c++) {
+      if (BluetoothModel.rowKey(connected[c]))
+        rows.push({ dev: connected[c], section: "connected" })
+    }
+    var scroll = btPanel.scrollRows || []
+    for (var s = 0; s < scroll.length; s++) {
+      if (BluetoothModel.rowKey(scroll[s].dev))
+        rows.push({ dev: scroll[s].dev, section: scroll[s].section })
+    }
+    return rows
+  }
+
+  readonly property var btRowsByKey: {
+    var map = new Map()
+    for (var i = 0; i < btAllRows.length; i++) {
+      var key = BluetoothModel.rowKey(btAllRows[i].dev)
+      if (key) map.set(key, btAllRows[i])
+    }
+    return map
+  }
+
+  ListModel { id: btListModel }
+
+  function refreshBtRows() {
+    var rows = btAllRows
+    var rowsByKey = btRowsByKey
+    for (var i = btListModel.count - 1; i >= 0; i--) {
+      if (!rowsByKey.has(btListModel.get(i).deviceKey)) btListModel.remove(i)
+    }
+    for (var index = 0; index < rows.length; index++) {
+      var key = BluetoothModel.rowKey(rows[index].dev)
+      var existing = index
+      while (existing < btListModel.count && btListModel.get(existing).deviceKey !== key) existing++
+      if (existing === btListModel.count)
+        btListModel.insert(index, { deviceKey: key })
+      else if (existing !== index)
+        btListModel.move(existing, index, 1)
+    }
+  }
+
+  function btSectionTitle(index) {
+    var rows = btAllRows
+    if (index < 0 || index >= rows.length) return ""
+    if (index > 0 && rows[index - 1].section === rows[index].section) return ""
+    if (rows[index].section === "connected") return "Connected"
+    if (rows[index].section === "known") return "Paired"
+    return "Available"
+  }
+
+  onBtRowsByKeyChanged: refreshBtRows()
 
   onBtPanelActiveChanged: {
-    btScan.running = btPanelActive
-    snapshotBluetooth()
-  }
-
-  Process {
-    id: btScan
-    command: ["bluetoothctl", "--timeout", "45", "scan", "on"]
-  }
-
-  function snapshotBluetooth() {
-    var rows = []
-    for (var i = 0; btOn && i < btDevices.length; i++) {
-      var d = btDevices[i]
-      if (!d || !d.address) continue
-      var known = !!(d.paired || d.bonded || d.trusted)
-      var name = String(d.name || d.deviceName || "")
-      if (!d.connected && !known && (!name || /^[0-9a-f]{2}([:-][0-9a-f]{2}){5}$/i.test(name))) continue
-      rows.push({
-        address: String(d.address),
-        name: name || String(d.address),
-        connected: !!d.connected,
-        known: known,
-        battery: d.batteryAvailable ? Math.round(d.battery * 100) : -1
-      })
+    if (btPanelActive) {
+      if (adapter !== null && adapter.discovering) btOwesDiscoveryStop = true
+      btPanel.expandedDiscoveryGroups = ({})
     }
-    rows.sort(function(a, b) {
-      if (a.connected !== b.connected) return a.connected ? -1 : 1
-      if (a.known !== b.known) return a.known ? -1 : 1
-      return a.name.localeCompare(b.name)
-    })
-    btRows = rows
   }
 
-  // rfkill, not adapter.enabled: BlueZ's Powered is not persisted across boots
-  // (same reasoning as the first-party Bluetooth panel).
+  // Mirrors the first-party Bluetooth panel's discovery ownership: BlueZ
+  // refuses StartDiscovery while powering up, and a discovery session leaked
+  // after close leaves the radio in inquiry and stutters A2DP audio.
+  Timer {
+    id: btDiscoveryRetry
+    interval: 1000
+    repeat: true
+    triggeredOnStart: true
+    running: cc.btPanelActive && !!cc.adapter && !cc.adapter.discovering
+    onTriggered: {
+      cc.btOwesDiscoveryStop = true
+      cc.adapter.discovering = true
+    }
+  }
+
+  Timer {
+    id: btDiscoveryStop
+    interval: 1000
+    repeat: true
+    property int attempts: 0
+    running: !cc.btPanelActive && cc.btOwesDiscoveryStop && !!cc.adapter && cc.adapter.discovering === true
+    onRunningChanged: if (running) attempts = 0
+    onTriggered: {
+      attempts += 1
+      if (attempts > 3) { cc.btOwesDiscoveryStop = false; return }
+      cc.adapter.discovering = false
+    }
+  }
+
+  Connections {
+    target: cc.adapter
+    function onDiscoveringChanged() {
+      if (!cc.adapter.discovering) cc.btOwesDiscoveryStop = false
+    }
+  }
+
+  Component.onCompleted: refreshBtRows()
+  Component.onDestruction: {
+    if (btOwesDiscoveryStop && adapter !== null && adapter.discovering) adapter.discovering = false
+  }
+
   function toggleBluetooth() {
-    if (!adapter) return
-    Quickshell.execDetached(["omarchy-bluetooth-power", adapter.enabled ? "off" : "on"])
+    btPanel.toggleBluetooth()
   }
 
   function activateBluetooth(row) {
-    if (!btPanelActive || !row.address) return
-    var action = row.connected ? "disconnect" : (row.known ? "connect" : "pair")
-    Quickshell.execDetached(["omarchy-bluetooth-device", action, row.address])
+    if (!btPanelActive || !row) return
+    if (row.groupKey) {
+      btPanel.toggleDiscoveryGroup(row)
+      return
+    }
+    var dev = btPanel.deviceFor(row)
+    if (!dev || btPanel.pendingAction(dev.address) !== "") return
+    if (dev.connected) btPanel.disconnectDevice(dev)
+    else btPanel.connectDevice(dev)
+  }
+
+  function forgetBluetooth(row) {
+    if (!btPanelActive || !row || row.groupKey) return
+    var dev = btPanel.deviceFor(row)
+    if (!dev || btPanel.pendingAction(dev.address) !== "") return
+    btPanel.forgetDevice(dev)
   }
 
   // --------------------------------------------------------- night light
@@ -750,8 +848,9 @@ ColumnLayout {
 
   component ListBox: BorderSurface {
     default property alias rows: rowsColumn.data
+    property real maxHeight: Style.space(180)
     Layout.fillWidth: true
-    implicitHeight: Math.min(rowsColumn.implicitHeight + Style.space(8), Style.space(180))
+    implicitHeight: Math.min(rowsColumn.implicitHeight + Style.space(8), maxHeight)
     radius: Math.min(Style.space(8), cc.cardRadius)
     color: "transparent"
     borderSpec: Border.flat(cc.colBorder, Style.normalBorderWidth)
@@ -834,7 +933,7 @@ ColumnLayout {
     }
 
     Tile {
-      glyph: !cc.btOn ? "󰂲" : (cc.btLabel !== "On" ? "󰂱" : "󰂯")
+      glyph: btPanel.icon || "󰂲"
       title: "Bluetooth"
       subtitle: cc.btLabel
       active: cc.btOn
@@ -1019,22 +1118,144 @@ ColumnLayout {
 
   ListBox {
     visible: cc.expanded === "bluetooth"
+    maxHeight: Style.space(260)
 
     ListRow {
-      label: !cc.adapter ? "No Bluetooth adapter" : (!cc.btOn ? "Bluetooth is off" : (btScan.running ? "Scanning for devices…" : "Scan again"))
-      onClicked: if (cc.btPanelActive && !btScan.running) btScan.running = true
+      visible: !cc.adapter || !cc.btOn || btListModel.count === 0
+      label: !cc.adapter ? "No Bluetooth adapter" : (!cc.btOn ? "Bluetooth is off" : "Scanning for devices…")
     }
 
     Repeater {
-      model: cc.btRows
-      delegate: ListRow {
-        required property var modelData
-        glyph: modelData.connected ? "󰂱" : "󰂯"
-        label: modelData.name
-        detail: (modelData.battery >= 0 ? modelData.battery + "% · " : "") + (modelData.connected ? "Disconnect" : (modelData.known ? "Connect" : "Pair"))
-        current: modelData.connected
-        onClicked: cc.activateBluetooth(modelData)
+      model: btListModel
+      delegate: ColumnLayout {
+        required property string deviceKey
+        required property int index
+
+        readonly property var entry: cc.btRowsByKey.get(deviceKey)
+        readonly property var dev: entry ? entry.dev : null
+        readonly property string section: entry ? entry.section : ""
+        readonly property string sectionTitle: cc.btSectionTitle(index)
+        readonly property bool isGroup: !!(dev && dev.groupKey)
+        readonly property bool isConnected: !!(dev && dev.connected)
+        readonly property int devState: dev && dev.state !== undefined ? dev.state : -1
+        readonly property string action: dev && !isGroup ? btPanel.pendingAction(dev.address) : ""
+        readonly property bool isBusy: action !== "" || devState === 2 || devState === 3 || !!(dev && dev.pairing)
+        readonly property bool canForget: !isGroup && !isBusy && (section === "connected" || section === "known")
+        readonly property string detailText: {
+          if (!dev || isGroup) return ""
+          if (action === "forgetting") return "Forgetting…"
+          if (action === "disconnecting" || devState === 2) return "Disconnecting…"
+          if (action === "connecting" || devState === 3 || dev.pairing === true) return "Connecting…"
+          if (isConnected) {
+            return (dev.batteryAvailable ? Math.round(dev.battery * 100) + "% · " : "") + "Connected"
+          }
+          if (dev.showAddress) return dev.address
+          return section === "known" ? "Connect" : "Pair"
+        }
+
+        Layout.fillWidth: true
+        spacing: 0
+
+        Text {
+          visible: sectionTitle !== ""
+          Layout.fillWidth: true
+          Layout.leftMargin: Style.space(8)
+          Layout.rightMargin: Style.space(8)
+          Layout.topMargin: index > 0 ? Style.space(6) : Style.space(2)
+          Layout.bottomMargin: Style.space(2)
+          textFormat: Text.PlainText
+          text: sectionTitle.toUpperCase()
+          font.family: cc.fontFamily
+          font.pixelSize: Style.font.caption
+          font.bold: true
+          font.letterSpacing: 1
+          color: cc.colDim
+        }
+
+        BorderSurface {
+          id: btRow
+          Layout.fillWidth: true
+          implicitHeight: Style.space(28)
+          radius: Math.min(Style.space(6), cc.cardRadius)
+          color: btRowHover.hovered ? cc.colBorder : "transparent"
+
+          HoverHandler { id: btRowHover }
+
+          MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            cursorShape: Qt.PointingHandCursor
+            onClicked: function(mouse) {
+              if (!dev) return
+              if (mouse.button === Qt.RightButton) {
+                if (isConnected) cc.activateBluetooth(dev)
+                else if (section === "known") cc.forgetBluetooth(dev)
+                return
+              }
+              cc.activateBluetooth(dev)
+            }
+          }
+
+          RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: Style.space(8)
+            anchors.rightMargin: Style.space(6)
+            spacing: Style.space(8)
+
+            Glyph {
+              text: isGroup ? (dev.expanded ? "⌄" : "›") : (isConnected ? "󰂱" : "󰂯")
+              color: isConnected ? cc.colAccent : cc.colDim
+            }
+
+            Text {
+              Layout.fillWidth: true
+              textFormat: Text.PlainText
+              text: !dev ? "" : (isGroup
+                ? btPanel.deviceLabel(dev) + " (" + dev.groupCount + ")"
+                : (btPanel.deviceLabel(dev) || dev.address))
+              font.family: cc.fontFamily
+              font.pixelSize: Style.font.bodySmall
+              font.bold: isConnected
+              color: isConnected ? cc.colAccent : cc.colForeground
+              elide: Text.ElideRight
+            }
+
+            Text {
+              textFormat: Text.PlainText
+              text: detailText
+              visible: text !== ""
+              font.family: cc.fontFamily
+              font.pixelSize: Style.font.caption
+              color: isBusy ? cc.colForeground : cc.colDim
+            }
+
+            PanelActionButton {
+              visible: canForget && btRowHover.hovered
+              iconText: "󰅙"
+              tooltipText: "Forget"
+              foreground: cc.colDim
+              hoverColor: cc.colForeground
+              fontFamily: cc.fontFamily
+              fontSize: Style.font.caption
+              onClicked: cc.forgetBluetooth(dev)
+            }
+          }
+        }
       }
+    }
+
+    Text {
+      visible: cc.btPanelActive && btListModel.count > 0 && btPanel.discoveredRows.length === 0
+      Layout.fillWidth: true
+      Layout.leftMargin: Style.space(8)
+      Layout.rightMargin: Style.space(8)
+      Layout.topMargin: Style.space(4)
+      Layout.bottomMargin: Style.space(2)
+      textFormat: Text.PlainText
+      text: "Scanning for nearby devices…"
+      font.family: cc.fontFamily
+      font.pixelSize: Style.font.caption
+      color: cc.colDim
     }
   }
 
