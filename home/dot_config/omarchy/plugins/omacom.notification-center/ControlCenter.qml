@@ -48,7 +48,8 @@ ColumnLayout {
   onOpenChanged: {
     if (!open) {
       expanded = ""
-      passwordSsid = ""
+      cancelPasswordPrompt()
+      wifiError = ""
     } else {
       refreshMute()
       refreshNight()
@@ -57,7 +58,8 @@ ColumnLayout {
     syncScanner()
   }
   onExpandedChanged: {
-    passwordSsid = ""
+    cancelPasswordPrompt()
+    wifiError = ""
     syncScanner()
     refreshLists()
   }
@@ -117,41 +119,61 @@ ColumnLayout {
     return fallback
   }
 
-  function networkFor(ssid) {
-    for (var i = 0; i < wifiNetworks.length; i++) {
-      if (wifiNetworks[i] && wifiNetworks[i].name === ssid) return wifiNetworks[i]
-    }
-    return null
-  }
-
   function needsPassphrase(net) {
     return net.security !== WifiSecurityType.Open && net.security !== WifiSecurityType.Owe
   }
 
+  function isEnterprise(net) {
+    return !!net && (net.security === WifiSecurityType.Wpa2Eap || net.security === WifiSecurityType.WpaEap)
+  }
+
   property var wifiRows: []
   property string passwordSsid: ""
+  property bool passwordEnterprise: false
+  property bool passRevealed: false
+  property string wifiActionSsid: ""
+  property string wifiActionKind: ""
+  property bool wifiActionUsedPassphrase: false
+  property bool wifiActionSecured: false
+  property bool wifiActionEnterprise: false
+  property string wifiError: ""
+  readonly property bool wifiBusy: wifiAction.running
 
   function snapshotWifi() {
-    var seen = ({})
+    var seen = Object.create(null)
+    var heldPlace = Object.create(null)
+    if (passwordSsid !== "") {
+      for (var h = 0; h < wifiRows.length; h++) heldPlace[wifiRows[h].ssid] = h
+    }
     var rows = []
     for (var i = 0; i < wifiNetworks.length; i++) {
       var n = wifiNetworks[i]
       if (!n || !n.name || seen[n.name]) continue
       seen[n.name] = true
+      var ssid = String(n.name)
+      var strength = Math.round((n.signalStrength || 0) * 100)
+      if (ssid in heldPlace) strength = wifiRows[heldPlace[ssid]].strength
       rows.push({
-        ssid: String(n.name),
+        ssid: ssid,
         connected: !!n.connected,
         known: !!n.known,
         secured: needsPassphrase(n),
-        strength: Math.round((n.signalStrength || 0) * 100)
+        enterprise: isEnterprise(n),
+        strength: strength
       })
     }
     rows.sort(function(a, b) {
       if (a.connected !== b.connected) return a.connected ? -1 : 1
       if (a.known !== b.known) return a.known ? -1 : 1
+      if (passwordSsid !== "") {
+        var aHeld = a.ssid in heldPlace
+        var bHeld = b.ssid in heldPlace
+        if (aHeld !== bHeld) return aHeld ? -1 : 1
+        if (aHeld) return heldPlace[a.ssid] - heldPlace[b.ssid]
+      }
       return b.strength - a.strength
     })
-    wifiRows = rows
+    if (JSON.stringify(rows) !== JSON.stringify(wifiRows)) wifiRows = rows
   }
 
   // scannerEnabled lives on the shared WifiDevice; only release the device this
@@ -163,22 +185,172 @@ ColumnLayout {
     if (want) want.scannerEnabled = true
     scannerDevice = want
   }
-  onWifiOnChanged: syncScanner()
+  onWifiOnChanged: {
+    if (!wifiOn) {
+      cancelPasswordPrompt()
+      wifiError = ""
+    }
+    syncScanner()
+  }
   onWifiDeviceChanged: syncScanner()
+  onWifiNetworksChanged: if (open && expanded === "network") snapshotWifi()
+
+  function focusPasswordInput(selectExisting) {
+    Qt.callLater(function() {
+      if (!cc.open || cc.expanded !== "network" || cc.passwordSsid === "") return
+      var field = cc.passwordEnterprise && !selectExisting ? idField : passField
+      field.forceActiveFocus()
+      if (selectExisting) field.selectAll()
+    })
+  }
+
+  function openPasswordPrompt(ssid, enterprise, errorMessage) {
+    var same = passwordSsid === ssid
+    passwordSsid = ssid
+    passwordEnterprise = !!enterprise
+    passRevealed = false
+    wifiError = errorMessage || ""
+    if (!same) {
+      idField.text = ""
+      passField.text = ""
+    }
+    focusPasswordInput(same && !!errorMessage)
+  }
+
+  function cancelPasswordPrompt() {
+    passwordSsid = ""
+    passwordEnterprise = false
+    passRevealed = false
+    idField.text = ""
+    passField.text = ""
+  }
+
+  function wifiConnectCommand(ssid, extraArgs) {
+    var cmd = ["omarchy-network-wifi", "connect"]
+    if (extraArgs) {
+      for (var i = 0; i < extraArgs.length; i++) cmd.push(extraArgs[i])
+    }
+    if (wifiDevice && wifiDevice.name) {
+      cmd.push("--interface")
+      cmd.push(wifiDevice.name)
+    }
+    cmd.push("--")
+    cmd.push(ssid)
+    return cmd
+  }
+
+  function wifiErrorText(raw, usedPassphrase) {
+    var msg = String(raw || "").trim()
+    if (msg.indexOf("Secrets were required") >= 0) {
+      return usedPassphrase ? "Wrong password" : "Passphrase required"
+    }
+    msg = msg.replace(/^omarchy-network-wifi:\s*/i, "")
+    msg = msg.replace(/^Error:\s*/i, "")
+    msg = msg.replace(/^Connection activation failed:\s*/i, "")
+    var firstLine = msg.split(/\r?\n/)[0].trim()
+    return firstLine || "Failed to connect"
+  }
+
+  function runWifiAction(kind, ssid, command, secret, secured, enterprise) {
+    if (wifiAction.running) return
+    wifiError = ""
+    wifiActionKind = kind
+    wifiActionSsid = ssid
+    wifiActionUsedPassphrase = secret !== undefined
+    wifiActionSecured = !!secured
+    wifiActionEnterprise = !!enterprise
+    wifiAction.sendSecret = secret !== undefined
+    wifiAction.secret = secret !== undefined ? secret : ""
+    wifiAction.command = command
+    wifiAction.running = true
+  }
 
   function activateWifi(row) {
-    var net = networkFor(row.ssid)
-    if (!net) return
-    if (net.connected) { net.disconnect(); return }
-    if (net.known || !needsPassphrase(net)) { net.connect(); return }
-    passwordSsid = row.ssid
-    Qt.callLater(function() { passField.text = ""; passField.forceActiveFocus() })
+    if (wifiAction.running) return
+    wifiError = ""
+    if (row.connected) {
+      cancelPasswordPrompt()
+      var cmd = wifiDevice && wifiDevice.name
+        ? ["omarchy-network-wifi", "disconnect", "--", wifiDevice.name]
+        : ["omarchy-network-wifi", "disconnect"]
+      runWifiAction("disconnect", row.ssid, cmd, undefined, row.secured, row.enterprise)
+      return
+    }
+    if (row.known || !row.secured) {
+      cancelPasswordPrompt()
+      runWifiAction("connect", row.ssid, wifiConnectCommand(row.ssid), undefined, row.secured, row.enterprise)
+      return
+    }
+    if (passwordSsid === row.ssid) {
+      cancelPasswordPrompt()
+      return
+    }
+    openPasswordPrompt(row.ssid, row.enterprise, "")
   }
 
   function submitPassphrase() {
-    var net = networkFor(passwordSsid)
-    if (net && passField.text !== "") net.connectWithPsk(passField.text)
-    passwordSsid = ""
+    if (wifiAction.running || passwordSsid === "") return
+    var secret = passField.text
+    if (secret === "") return
+    var extra = ["--password-stdin"]
+    if (passwordEnterprise) {
+      var identity = idField.text.trim()
+      if (identity === "") {
+        idField.forceActiveFocus()
+        return
+      }
+      extra = ["--identity", identity, "--password-stdin"]
+    }
+    runWifiAction(
+      "connect",
+      passwordSsid,
+      wifiConnectCommand(passwordSsid, extra),
+      secret,
+      true,
+      passwordEnterprise
+    )
+  }
+
+  // Passphrases travel over stdin, never argv.
+  Process {
+    id: wifiAction
+    property string secret: ""
+    property bool sendSecret: false
+    stdinEnabled: true
+    stderr: StdioCollector { id: wifiActionStderr; waitForEnd: true }
+    onStarted: {
+      if (sendSecret) write(secret + "\n")
+      secret = ""
+      sendSecret = false
+    }
+    onExited: function(exitCode) {
+      var ssid = cc.wifiActionSsid
+      var kind = cc.wifiActionKind
+      var usedPass = cc.wifiActionUsedPassphrase
+      var secured = cc.wifiActionSecured
+      var enterprise = cc.wifiActionEnterprise
+      var errText = String(wifiActionStderr.text || "").trim()
+      secret = ""
+      sendSecret = false
+      cc.wifiActionSsid = ""
+      cc.wifiActionKind = ""
+      cc.wifiActionUsedPassphrase = false
+      cc.wifiActionSecured = false
+      cc.wifiActionEnterprise = false
+
+      if (exitCode === 0) {
+        cc.wifiError = ""
+        if (kind === "connect" && cc.passwordSsid === ssid) cc.cancelPasswordPrompt()
+      } else if (cc.open && cc.expanded === "network") {
+        var reason = cc.wifiErrorText(errText, usedPass)
+        if (kind === "connect" && secured && (usedPass || errText.indexOf("Secrets were required") >= 0)) {
+          cc.openPasswordPrompt(ssid, enterprise, reason)
+        } else {
+          cc.wifiError = reason
+        }
+      }
+      cc.snapshotWifi()
+    }
   }
 
   // ----------------------------------------------------------- bluetooth
@@ -701,43 +873,148 @@ ColumnLayout {
       model: cc.wifiRows
       delegate: ListRow {
         required property var modelData
+        readonly property bool isBusy: cc.wifiBusy && cc.wifiActionSsid === modelData.ssid
         glyph: modelData.connected ? "󰄬" : (modelData.secured && !modelData.known ? "󰌾" : "󰤨")
         label: modelData.ssid
-        detail: modelData.connected ? "Connected" : (modelData.known ? "Saved" : modelData.strength + "%")
-        current: modelData.connected
+        detail: isBusy
+          ? (cc.wifiActionKind === "disconnect" ? "Disconnecting…" : "Connecting…")
+          : (modelData.connected ? "Connected" : (modelData.known ? "Saved" : modelData.strength + "%"))
+        current: modelData.connected || cc.passwordSsid === modelData.ssid
         onClicked: cc.activateWifi(modelData)
       }
     }
+  }
 
-    RowLayout {
-      visible: cc.passwordSsid !== ""
-      Layout.fillWidth: true
-      Layout.margins: Style.space(4)
+  // Kept outside the scrollable ListBox so the passphrase field stays visible
+  // regardless of how many networks are in range and keeps focus across scans.
+  BorderSurface {
+    visible: cc.expanded === "network" && cc.passwordSsid !== ""
+    Layout.fillWidth: true
+    implicitHeight: passColumn.implicitHeight + Style.space(16) + borderTop + borderBottom
+    radius: Math.min(Style.space(8), cc.cardRadius)
+    color: cc.colSurface
+    borderSpec: Border.flat(cc.colAccent, Style.normalBorderWidth)
+
+    ColumnLayout {
+      id: passColumn
+      anchors.left: parent.left
+      anchors.right: parent.right
+      anchors.verticalCenter: parent.verticalCenter
+      anchors.margins: Style.space(8)
       spacing: Style.space(6)
 
-      TextField {
-        id: passField
+      RowLayout {
         Layout.fillWidth: true
-        password: true
-        placeholderText: "Passphrase for " + cc.passwordSsid
+        spacing: Style.space(6)
+
+        Text {
+          Layout.fillWidth: true
+          textFormat: Text.PlainText
+          text: "Join " + cc.passwordSsid
+          font.family: cc.fontFamily
+          font.pixelSize: Style.font.caption
+          font.bold: true
+          color: cc.colForeground
+          elide: Text.ElideRight
+        }
+
+        PanelActionButton {
+          iconText: "✕"
+          fontSize: Style.font.caption
+          tooltipText: "Cancel"
+          foreground: cc.colDim
+          fontFamily: cc.fontFamily
+          enabled: !cc.wifiBusy
+          onClicked: cc.cancelPasswordPrompt()
+        }
+      }
+
+      TextField {
+        id: idField
+        visible: cc.passwordEnterprise
+        Layout.fillWidth: true
+        placeholderText: "Username"
         foreground: cc.colForeground
         accent: cc.colAccent
         font.pixelSize: Style.font.bodySmall
         verticalPadding: Style.spacing.xs
-        onAccepted: cc.submitPassphrase()
-        Keys.onEscapePressed: cc.passwordSsid = ""
+        enabled: !cc.wifiBusy
+        onAccepted: passField.forceActiveFocus()
+        Keys.onEscapePressed: function(event) {
+          event.accepted = true
+          if (!cc.wifiBusy) cc.cancelPasswordPrompt()
+        }
       }
-      Button {
-        text: "Join"
-        bordered: true
-        foreground: cc.colForeground
-        accent: cc.colAccent
-        fontFamily: cc.fontFamily
-        fontSize: Style.font.caption
-        verticalPadding: Style.spacing.xs
-        onClicked: cc.submitPassphrase()
+
+      RowLayout {
+        Layout.fillWidth: true
+        spacing: Style.space(6)
+
+        TextField {
+          id: passField
+          Layout.fillWidth: true
+          password: true
+          revealed: cc.passRevealed
+          placeholderText: "Passphrase"
+          foreground: cc.colForeground
+          accent: cc.colAccent
+          font.pixelSize: Style.font.bodySmall
+          verticalPadding: Style.spacing.xs
+          enabled: !cc.wifiBusy
+          onAccepted: cc.submitPassphrase()
+          Keys.onEscapePressed: function(event) {
+            event.accepted = true
+            if (!cc.wifiBusy) cc.cancelPasswordPrompt()
+          }
+        }
+
+        PanelActionButton {
+          iconText: cc.passRevealed ? "󰈉" : "󰈈"
+          tooltipText: cc.passRevealed ? "Hide password" : "Show password"
+          foreground: cc.colForeground
+          fontFamily: cc.fontFamily
+          enabled: !cc.wifiBusy
+          onClicked: cc.passRevealed = !cc.passRevealed
+        }
+
+        Button {
+          text: cc.wifiBusy ? "Joining…" : "Join"
+          bordered: true
+          enabled: !cc.wifiBusy && passField.text.length > 0 && (!cc.passwordEnterprise || idField.text.trim().length > 0)
+          opacity: enabled ? 1 : 0.45
+          foreground: cc.colForeground
+          accent: cc.colAccent
+          fontFamily: cc.fontFamily
+          fontSize: Style.font.caption
+          verticalPadding: Style.spacing.xs
+          onClicked: cc.submitPassphrase()
+        }
+      }
+
+      Text {
+        visible: cc.wifiError !== ""
+        Layout.fillWidth: true
+        textFormat: Text.PlainText
+        text: cc.wifiError
+        font.family: cc.fontFamily
+        font.pixelSize: Style.font.caption
+        color: Commons.Color.urgent
+        wrapMode: Text.WordWrap
       }
     }
+  }
+
+  Text {
+    visible: cc.expanded === "network" && cc.passwordSsid === "" && cc.wifiError !== ""
+    Layout.fillWidth: true
+    Layout.leftMargin: Style.space(4)
+    Layout.rightMargin: Style.space(4)
+    textFormat: Text.PlainText
+    text: cc.wifiError
+    font.family: cc.fontFamily
+    font.pixelSize: Style.font.caption
+    color: Commons.Color.urgent
+    wrapMode: Text.WordWrap
   }
 
   ListBox {

@@ -450,6 +450,11 @@ BarWidget {
           colAccent: root.colAccent
           cardRadius: root.cardRadius
           onDndToggleRequested: root.toggleDnd()
+          onEditingChanged: if (!editing && root.popupOpen && root.activeTab !== "reminders") {
+            Qt.callLater(function() {
+              if (root.popupOpen && !controls.editing && root.activeTab !== "reminders") keyCatcher.forceActiveFocus()
+            })
+          }
         }
 
         PanelSeparator { Layout.fillWidth: true }
