@@ -23,6 +23,7 @@ inetutils
 intel-ucode
 jq
 kmscon
+libatomic
 limine
 linux-firmware
 linux-lts
