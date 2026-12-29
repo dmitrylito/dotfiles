@@ -19,7 +19,6 @@ local LIMIT = 4
 local LONE = 0.75
 
 local patches = {
-	{ 'hl.exec_cmd("omarchy-agent --pick",', 'hl.exec_cmd("herdr-app",' },
 	-- Two or more windows use the full monitor height instead of the top half.
 	{ "local share = 0.5", "local share = 1" },
 	{ "    no_border = true,", '    no_border = false,\n    layout = "lua:qconsole-quarters",' },
@@ -120,6 +119,19 @@ local source = file:read("a")
 file:close()
 
 local missing = {}
+
+-- Omarchy keeps rewording the seed command, so match the call by its console
+-- workspace rule rather than by the command.
+local seeded
+source, seeded = source:gsub(
+	"hl%.exec_cmd%(%s*(['\"]).-%1,(%s*{ workspace = CONSOLE)",
+	'hl.exec_cmd("herdr-app",%2',
+	1
+)
+if seeded == 0 then
+	table.insert(missing, "seed command")
+end
+
 for _, patch in ipairs(patches) do
 	local from, to = patch[1], patch[2]
 	local at = source:find(from, 1, true)
