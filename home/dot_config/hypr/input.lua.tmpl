@@ -43,8 +43,8 @@ hl.gesture({ fingers = 3, direction = "right", action = "unset" })
 hl.gesture({ fingers = 3, direction = "left", action = function() hl.dispatch(hl.dsp.focus({ workspace = "r+1" })) end })
 hl.gesture({ fingers = 3, direction = "right", action = function() hl.dispatch(hl.dsp.focus({ workspace = "r-1" })) end })
 
--- Chromium/Wayland overscales touchpad wl_pointer.axis deltas compared to native apps.
-o.window({ class = "^(google-chrome|chromium|chrome-.*)$" }, { scroll_touchpad = 0.35 })
+-- Chromium/Electron on Wayland overscales touchpad wl_pointer.axis deltas compared to native apps.
+o.window({ class = "^(google-chrome|chromium|chrome-.*|com\\.anthropic\\.Claude)$" }, { scroll_touchpad = 0.35 })
 {{- end }}
 
 o.window({ class = "(Alacritty|kitty|foot)" }, { scroll_touchpad = 1.5 })
