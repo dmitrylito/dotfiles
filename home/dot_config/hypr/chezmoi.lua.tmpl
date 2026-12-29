@@ -158,7 +158,7 @@ o.window({ class = "^(com\\.mitchellh\\.ghostty)$", title = "^.+: .+$" }, { focu
 -- per-window no_warps, so stop the activation focus instead.
 o.window({ class = "^(chromium|google-chrome)$" }, { focus_on_activate = false })
 
-{{ if ne .chezmoi.arch "arm64" -}}
+{{ if and (ne .chezmoi.arch "arm64") (ne .chezmoi.hostname "DLCO-TP") -}}
 -- Omarchy's region picker binds a bare RETURN while its slurp "selection" layer is up,
 -- replacing our dictation-stop bind, and its teardown removes only its own handle -- so
 -- ours never comes back. Re-add it once the picker is gone (this module loads after
