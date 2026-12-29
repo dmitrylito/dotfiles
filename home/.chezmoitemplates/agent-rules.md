@@ -142,7 +142,8 @@ nothing else serializes work.
 - When `$HC_TERMINAL_ID` is set, use the `herdr-core` skill for subagents, slow background commands, and remote machines (`hc machine ls`).
 - **Every subagent runs through `hc`, in every repo and every harness** (Dmitry, 2026-12-29: "a global rule for all subagents for all ai's always"). Never use the harness's own spawner (`Agent`, `Workflow`, `invoke_subagent`, `run_workflow`, Codex or OpenCode subagents). This decides only how an agent is launched, and wins over any skill or repo guide that names a native spawner; keep that guide's roles, briefs and stages.
   - Template: `hc run --bg --name <name> --cwd <dir> implementer "<task>"` (`hc templates`: `reviewer`, `codex-reviewer`, `implementer`, `researcher`, `agy`).
-  - A repo's named Claude agent: `hc run --bg --name <name> --cwd <dir> claude --agent <agent> --effort medium "<task>"`. Run it from the checkout that holds `.claude/agents/`.
+  - A repo's named Claude agent: `hc run --bg --name <name> --cwd <dir> claude --agent <agent> --effort medium "<task>"`. For an Antigravity agent, use `agy --agent <agent> --effort medium`. Run it from the checkout that holds the agent file.
+  - Codex: the `codex-reviewer` template, or `codex --no-daemon "<task>"`. If `hc read` shows a hook-review screen, the task was swallowed: ask Dmitry to review the hook, never trust it for him.
   - End each task with "report with `hc send <your $HC_TERMINAL_ID>` when done or stuck". Then `hc wait --children any`; an idle status right after launch only means the agent is starting. With no `$HC_TERMINAL_ID`, use `hc wait <name>` and `hc read <name>` instead.
   - Fan out by launching several at once, each in its own worktree if it edits. Helpers do not launch helpers.
   - Use a native subagent only where `hc` is missing or its server is down, and say so.
