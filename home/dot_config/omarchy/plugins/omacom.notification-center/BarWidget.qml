@@ -120,7 +120,7 @@ BarWidget {
   readonly property color colForeground: Qt.rgba(1, 1, 1, 0.94)
   readonly property color colDim: Qt.rgba(1, 1, 1, 0.65)
   readonly property color colBorder: Qt.rgba(1, 1, 1, 0.14)
-  readonly property color colSurface: Qt.rgba(1, 1, 1, 0.07)
+  readonly property color colSurface: Qt.rgba(0.10, 0.10, 0.11, 0.90)
   readonly property color colAccent: Commons.Color.accent
   readonly property int cardRadius: Style.cornerRadius
 
@@ -567,7 +567,7 @@ BarWidget {
             width: listView.width
             implicitHeight: rowContent.implicitHeight + Style.spacing.panelGap
             radius: root.cardRadius
-            color: "transparent"
+            color: root.colSurface
             borderSpec: Border.flat(root.colBorder, Style.normalBorderWidth)
 
             // Declared before rowContent so the row's own close button, a later
@@ -730,7 +730,7 @@ BarWidget {
             width: reminderList.width
             implicitHeight: (editing ? editBox.implicitHeight : viewRow.implicitHeight) + Style.spacing.panelGap
             radius: root.cardRadius
-            color: "transparent"
+            color: root.colSurface
             borderSpec: Border.flat(editing ? root.colAccent : root.colBorder, Style.normalBorderWidth)
 
             // Declared first so the later close / chip children keep their clicks.

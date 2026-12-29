@@ -28,7 +28,7 @@ BarWidget {
   readonly property color colForeground: Qt.rgba(1, 1, 1, 0.94)
   readonly property color colDim: Qt.rgba(1, 1, 1, 0.65)
   readonly property color colBorder: Qt.rgba(1, 1, 1, 0.14)
-  readonly property color colSurface: Qt.rgba(1, 1, 1, 0.07)
+  readonly property color colSurface: Qt.rgba(0.10, 0.10, 0.11, 0.90)
   readonly property color colAccent: Commons.Color.accent
   readonly property int cardRadius: Style.cornerRadius
 

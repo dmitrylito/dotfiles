@@ -31,6 +31,7 @@ ColumnLayout {
   property color colDim: Qt.darker(Commons.Color.foreground, 1.4)
   property color colBorder: Style.normalBorderFor(Commons.Color.foreground, Commons.Color.accent)
   property color colSurface: Style.normalFillFor(Commons.Color.foreground, Commons.Color.accent)
+  readonly property color colSurfaceHover: Qt.rgba(0.17, 0.17, 0.19, 0.94)
   property color colAccent: Commons.Color.accent
   property int cardRadius: Style.cornerRadius
   readonly property string fontFamily: bar ? bar.fontFamily : Style.font.family
@@ -532,7 +533,7 @@ ColumnLayout {
     Layout.preferredWidth: 1
     Layout.preferredHeight: Style.space(48)
     radius: Math.min(Style.space(12), cc.cardRadius + Style.space(6))
-    color: active ? cc.colAccent : (tileArea.containsMouse ? cc.colBorder : cc.colSurface)
+    color: active ? cc.colAccent : (tileArea.containsMouse ? cc.colSurfaceHover : cc.colSurface)
     borderSpec: Border.flat(active ? cc.colAccent : cc.colBorder, Style.normalBorderWidth)
 
     readonly property color ink: active ? Commons.Color.background : cc.colForeground
@@ -657,7 +658,7 @@ ColumnLayout {
     Layout.fillWidth: true
     implicitHeight: Math.min(rowsColumn.implicitHeight + Style.space(8), maxHeight)
     radius: Math.min(Style.space(8), cc.cardRadius)
-    color: "transparent"
+    color: cc.colSurface
     borderSpec: Border.flat(cc.colBorder, Style.normalBorderWidth)
     clip: true
     Flickable {
@@ -722,7 +723,7 @@ ColumnLayout {
     Layout.preferredWidth: 1
     Layout.preferredHeight: Style.space(32)
     radius: Math.min(Style.space(10), cc.cardRadius + Style.space(4))
-    color: active ? cc.colAccent : (ctArea.containsMouse ? cc.colBorder : cc.colSurface)
+    color: active ? cc.colAccent : (ctArea.containsMouse ? cc.colSurfaceHover : cc.colSurface)
     borderSpec: Border.flat(active ? cc.colAccent : cc.colBorder, Style.normalBorderWidth)
     opacity: available ? 1 : 0.45
 
