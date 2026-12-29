@@ -1,14 +1,8 @@
-// Control-center block at the top of the notification-center popup: Wi-Fi,
-// Bluetooth, DND and night-light tiles, output/input volume, and now playing.
-// It stands in for the separate network, Bluetooth and audio bar buttons, so a
-// tile's chevron expands an inline list rather than opening those panels: a
-// bar-widget panel can only be summoned while its widget sits on the bar.
-//
-// No Repeater here holds a PipeWire, BlueZ or NetworkManager object. Rows are
-// primitive snapshots refreshed on a timer, and every action looks the live
-// object up again at click time. A delegate still bound to a PwNode that
-// PipeWire removed mid-signal segfaults the shell (see the first-party audio
-// panel), and the same discipline costs nothing for the other two.
+// Control Center content: Wi-Fi, Bluetooth, DND and Night Light tiles,
+// output/input volume sliders with device pickers, AirPods listening modes,
+// and now playing. Network, Bluetooth and audio engines reuse Omarchy's
+// first-party panels mounted headless so device handling stays in sync with
+// upstream fixes.
 
 import QtQuick
 import QtQuick.Layouts
@@ -16,11 +10,10 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Networking
 import Quickshell.Services.Mpris
-import Quickshell.Services.Pipewire
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
-import "file:///usr/share/omarchy/shell/plugins/panels/bluetooth" as OfficialBluetooth
+import "file:///usr/share/omarchy/shell/plugins/panels/audio/Model.js" as AudioModel
 import "file:///usr/share/omarchy/shell/plugins/panels/bluetooth/Model.js" as BluetoothModel
 
 ColumnLayout {
@@ -28,8 +21,9 @@ ColumnLayout {
 
   property QtObject bar: null
   property bool open: false
-  property bool dnd: false
-  signal dndToggleRequested()
+  required property var netPanel
+  required property var btPanel
+  required property var audioPanel
 
   property color colForeground: Commons.Color.foreground
   property color colDim: Qt.darker(Commons.Color.foreground, 1.4)
@@ -37,149 +31,71 @@ ColumnLayout {
   property color colSurface: Style.normalFillFor(Commons.Color.foreground, Commons.Color.accent)
   property color colAccent: Commons.Color.accent
   property int cardRadius: Style.cornerRadius
-  readonly property string fontFamily: bar ? bar.fontFamily : ""
+  readonly property string fontFamily: bar ? bar.fontFamily : Style.font.family
 
   // "", "network", "bluetooth", "output" or "input".
   property string expanded: ""
   // The popup's key catcher must stand down while the passphrase field has focus.
-  readonly property bool editing: passwordSsid !== ""
+  readonly property bool editing: netPanel.passwordSsid !== ""
 
   spacing: Style.space(8)
 
   onOpenChanged: {
     if (!open) {
       expanded = ""
-      cancelPasswordPrompt()
-      wifiError = ""
+      netPanel.cancelPasswordPrompt()
+      passRevealed = false
     } else {
-      refreshMute()
+      refreshDnd()
       refreshNight()
-      resolveVolumeSink()
+      refreshAudioAvailability()
     }
-    syncScanner()
+    syncWifiScanner()
   }
+
   onExpandedChanged: {
-    cancelPasswordPrompt()
-    wifiError = ""
-    syncScanner()
-    refreshLists()
+    if (expanded !== "network") {
+      netPanel.cancelPasswordPrompt()
+      passRevealed = false
+    }
+    syncWifiScanner()
   }
 
   function toggleExpanded(name) { expanded = expanded === name ? "" : name }
-
-  function refreshLists() {
-    if (expanded === "network") snapshotWifi()
-    else if (expanded === "output" || expanded === "input") {
-      if (!deviceProc.running) deviceProc.running = true
-    }
-  }
 
   Timer {
     interval: 2000
     repeat: true
     running: cc.open
     onTriggered: {
-      cc.refreshMute()
+      cc.refreshDnd()
       cc.refreshNight()
-      cc.refreshLists()
     }
   }
 
   // ------------------------------------------------------------- network
 
-  readonly property var netDevices: Networking.devices ? Networking.devices.values : []
-  readonly property var wifiDevice: findDevice(DeviceType.Wifi)
-  readonly property var wiredDevice: findDevice(DeviceType.Wired)
+  readonly property var wifiDevice: netPanel.wifiDevice
   readonly property bool wifiOn: Networking.wifiEnabled
-  readonly property var wifiNetworks: wifiDevice && wifiDevice.networks ? wifiDevice.networks.values : []
-  readonly property string connectedSsid: {
-    for (var i = 0; i < wifiNetworks.length; i++) {
-      if (wifiNetworks[i] && wifiNetworks[i].connected) return wifiNetworks[i].name || ""
-    }
-    return ""
-  }
-  readonly property bool wiredUp: !!wiredDevice && wiredDevice.connected
   readonly property string networkLabel: {
     var parts = []
-    if (wiredUp) parts.push("Ethernet")
-    if (connectedSsid !== "") parts.push(connectedSsid)
+    if (netPanel.wiredDevice && netPanel.wiredDevice.connected) parts.push("Ethernet")
+    if (netPanel.connectedWifiNetwork && netPanel.connectedWifiNetwork.name) parts.push(netPanel.connectedWifiNetwork.name)
     if (parts.length > 0) return parts.join(" · ")
     if (!wifiDevice) return "Disconnected"
     return wifiOn ? "Not connected" : "Off"
   }
-
-  function findDevice(type) {
-    var fallback = null
-    for (var i = 0; i < netDevices.length; i++) {
-      var d = netDevices[i]
-      if (!d || d.type !== type) continue
-      if (d.connected) return d
-      if (!fallback) fallback = d
-    }
-    return fallback
+  readonly property bool passwordEnterprise: {
+    if (netPanel.passwordSsid === "") return false
+    var net = netPanel.networkForSsid(netPanel.passwordSsid)
+    return !!net && netPanel.isEnterpriseSecurity(net.security)
   }
-
-  function needsPassphrase(net) {
-    return net.security !== WifiSecurityType.Open && net.security !== WifiSecurityType.Owe
-  }
-
-  function isEnterprise(net) {
-    return !!net && (net.security === WifiSecurityType.Wpa2Eap || net.security === WifiSecurityType.WpaEap)
-  }
-
-  property var wifiRows: []
-  property string passwordSsid: ""
-  property bool passwordEnterprise: false
   property bool passRevealed: false
-  property string wifiActionSsid: ""
-  property string wifiActionKind: ""
-  property bool wifiActionUsedPassphrase: false
-  property bool wifiActionSecured: false
-  property bool wifiActionEnterprise: false
-  property string wifiError: ""
-  readonly property bool wifiBusy: wifiAction.running
-
-  function snapshotWifi() {
-    var seen = Object.create(null)
-    var heldPlace = Object.create(null)
-    if (passwordSsid !== "") {
-      for (var h = 0; h < wifiRows.length; h++) heldPlace[wifiRows[h].ssid] = h
-    }
-    var rows = []
-    for (var i = 0; i < wifiNetworks.length; i++) {
-      var n = wifiNetworks[i]
-      if (!n || !n.name || seen[n.name]) continue
-      seen[n.name] = true
-      var ssid = String(n.name)
-      var strength = Math.round((n.signalStrength || 0) * 100)
-      if (ssid in heldPlace) strength = wifiRows[heldPlace[ssid]].strength
-      rows.push({
-        ssid: ssid,
-        connected: !!n.connected,
-        known: !!n.known,
-        secured: needsPassphrase(n),
-        enterprise: isEnterprise(n),
-        strength: strength
-      })
-    }
-    rows.sort(function(a, b) {
-      if (a.connected !== b.connected) return a.connected ? -1 : 1
-      if (a.known !== b.known) return a.known ? -1 : 1
-      if (passwordSsid !== "") {
-        var aHeld = a.ssid in heldPlace
-        var bHeld = b.ssid in heldPlace
-        if (aHeld !== bHeld) return aHeld ? -1 : 1
-        if (aHeld) return heldPlace[a.ssid] - heldPlace[b.ssid]
-      }
-      return b.strength - a.strength
-    })
-    if (JSON.stringify(rows) !== JSON.stringify(wifiRows)) wifiRows = rows
-  }
 
   // scannerEnabled lives on the shared WifiDevice; only release the device this
-  // block switched on, so a first-party network panel open elsewhere keeps its scan.
+  // control center switched on, so another open panel keeps its scan.
   property var scannerDevice: null
-  function syncScanner() {
+  function syncWifiScanner() {
     var want = open && expanded === "network" && wifiOn ? wifiDevice : null
     if (scannerDevice && scannerDevice !== want) scannerDevice.scannerEnabled = false
     if (want) want.scannerEnabled = true
@@ -187,192 +103,72 @@ ColumnLayout {
   }
   onWifiOnChanged: {
     if (!wifiOn) {
-      cancelPasswordPrompt()
-      wifiError = ""
+      netPanel.cancelPasswordPrompt()
+      passRevealed = false
     }
-    syncScanner()
+    syncWifiScanner()
   }
-  onWifiDeviceChanged: syncScanner()
-  onWifiNetworksChanged: if (open && expanded === "network") snapshotWifi()
+  onWifiDeviceChanged: syncWifiScanner()
 
-  function focusPasswordInput(selectExisting) {
-    Qt.callLater(function() {
-      if (!cc.open || cc.expanded !== "network" || cc.passwordSsid === "") return
-      var field = cc.passwordEnterprise && !selectExisting ? idField : passField
-      field.forceActiveFocus()
-      if (selectExisting) field.selectAll()
-    })
-  }
-
-  function openPasswordPrompt(ssid, enterprise, errorMessage) {
-    var same = passwordSsid === ssid
-    passwordSsid = ssid
-    passwordEnterprise = !!enterprise
-    passRevealed = false
-    wifiError = errorMessage || ""
-    if (!same) {
-      idField.text = ""
-      passField.text = ""
+  Connections {
+    target: netPanel
+    function onPasswordSsidChanged() {
+      passRevealed = false
+      if (netPanel.passwordSsid === "") {
+        idField.text = ""
+        passField.text = ""
+        return
+      }
+      idField.text = netPanel.identityText || ""
+      passField.text = netPanel.passwordText || ""
+      var hasError = netPanel.failureReason !== "" && netPanel.failureSsid === netPanel.passwordSsid
+      Qt.callLater(function() {
+        if (!cc.open || cc.expanded !== "network" || netPanel.passwordSsid === "") return
+        var field = cc.passwordEnterprise && !hasError ? idField : passField
+        field.forceActiveFocus()
+        if (hasError) field.selectAll()
+      })
     }
-    focusPasswordInput(same && !!errorMessage)
-  }
-
-  function cancelPasswordPrompt() {
-    passwordSsid = ""
-    passwordEnterprise = false
-    passRevealed = false
-    idField.text = ""
-    passField.text = ""
-  }
-
-  function wifiConnectCommand(ssid, extraArgs) {
-    var cmd = ["omarchy-network-wifi", "connect"]
-    if (extraArgs) {
-      for (var i = 0; i < extraArgs.length; i++) cmd.push(extraArgs[i])
-    }
-    if (wifiDevice && wifiDevice.name) {
-      cmd.push("--interface")
-      cmd.push(wifiDevice.name)
-    }
-    cmd.push("--")
-    cmd.push(ssid)
-    return cmd
-  }
-
-  function wifiErrorText(raw, usedPassphrase) {
-    var msg = String(raw || "").trim()
-    if (msg.indexOf("Secrets were required") >= 0) {
-      return usedPassphrase ? "Wrong password" : "Passphrase required"
-    }
-    msg = msg.replace(/^omarchy-network-wifi:\s*/i, "")
-    msg = msg.replace(/^Error:\s*/i, "")
-    msg = msg.replace(/^Connection activation failed:\s*/i, "")
-    var firstLine = msg.split(/\r?\n/)[0].trim()
-    return firstLine || "Failed to connect"
-  }
-
-  function runWifiAction(kind, ssid, command, secret, secured, enterprise) {
-    if (wifiAction.running) return
-    wifiError = ""
-    wifiActionKind = kind
-    wifiActionSsid = ssid
-    wifiActionUsedPassphrase = secret !== undefined
-    wifiActionSecured = !!secured
-    wifiActionEnterprise = !!enterprise
-    wifiAction.sendSecret = secret !== undefined
-    wifiAction.secret = secret !== undefined ? secret : ""
-    wifiAction.command = command
-    wifiAction.running = true
   }
 
   function activateWifi(row) {
-    if (wifiAction.running) return
-    wifiError = ""
+    if (netPanel.busy || !row) return
     if (row.connected) {
-      cancelPasswordPrompt()
-      var cmd = wifiDevice && wifiDevice.name
-        ? ["omarchy-network-wifi", "disconnect", "--", wifiDevice.name]
-        : ["omarchy-network-wifi", "disconnect"]
-      runWifiAction("disconnect", row.ssid, cmd, undefined, row.secured, row.enterprise)
+      netPanel.cancelPasswordPrompt()
+      netPanel.disconnectRow(row.ssid)
       return
     }
-    if (row.known || !row.secured) {
-      cancelPasswordPrompt()
-      runWifiAction("connect", row.ssid, wifiConnectCommand(row.ssid), undefined, row.secured, row.enterprise)
+    if (row.known || !netPanel.requiresCredentials(row.security)) {
+      netPanel.cancelPasswordPrompt()
+      netPanel.connectDirectly(row.ssid)
       return
     }
-    if (passwordSsid === row.ssid) {
-      cancelPasswordPrompt()
+    if (netPanel.passwordSsid === row.ssid) {
+      netPanel.cancelPasswordPrompt()
       return
     }
-    openPasswordPrompt(row.ssid, row.enterprise, "")
+    netPanel.openPasswordPrompt(row.ssid)
   }
 
   function submitPassphrase() {
-    if (wifiAction.running || passwordSsid === "") return
+    if (netPanel.busy || netPanel.passwordSsid === "") return
     var secret = passField.text
     if (secret === "") return
-    var extra = ["--password-stdin"]
+    netPanel.passwordText = secret
     if (passwordEnterprise) {
       var identity = idField.text.trim()
       if (identity === "") {
         idField.forceActiveFocus()
         return
       }
-      extra = ["--identity", identity, "--password-stdin"]
-    }
-    runWifiAction(
-      "connect",
-      passwordSsid,
-      wifiConnectCommand(passwordSsid, extra),
-      secret,
-      true,
-      passwordEnterprise
-    )
-  }
-
-  // Passphrases travel over stdin, never argv.
-  Process {
-    id: wifiAction
-    property string secret: ""
-    property bool sendSecret: false
-    stdinEnabled: true
-    stderr: StdioCollector { id: wifiActionStderr; waitForEnd: true }
-    onStarted: {
-      if (sendSecret) write(secret + "\n")
-      secret = ""
-      sendSecret = false
-    }
-    onExited: function(exitCode) {
-      var ssid = cc.wifiActionSsid
-      var kind = cc.wifiActionKind
-      var usedPass = cc.wifiActionUsedPassphrase
-      var secured = cc.wifiActionSecured
-      var enterprise = cc.wifiActionEnterprise
-      var errText = String(wifiActionStderr.text || "").trim()
-      secret = ""
-      sendSecret = false
-      cc.wifiActionSsid = ""
-      cc.wifiActionKind = ""
-      cc.wifiActionUsedPassphrase = false
-      cc.wifiActionSecured = false
-      cc.wifiActionEnterprise = false
-
-      if (exitCode === 0) {
-        cc.wifiError = ""
-        if (kind === "connect" && cc.passwordSsid === ssid) cc.cancelPasswordPrompt()
-      } else if (cc.open && cc.expanded === "network") {
-        var reason = cc.wifiErrorText(errText, usedPass)
-        if (kind === "connect" && secured && (usedPass || errText.indexOf("Secrets were required") >= 0)) {
-          cc.openPasswordPrompt(ssid, enterprise, reason)
-        } else {
-          cc.wifiError = reason
-        }
-      }
-      cc.snapshotWifi()
+      netPanel.identityText = identity
+      netPanel.connectEnterprise(netPanel.passwordSsid, identity, secret)
+    } else {
+      netPanel.connectWithPassphrase(netPanel.passwordSsid, secret)
     }
   }
 
   // ----------------------------------------------------------- bluetooth
-
-  // Mount Omarchy's first-party Bluetooth panel headless so device filtering,
-  // duplicate-name grouping, pending actions, omarchy-bluetooth commands, and
-  // PipeWire audio-sink switching stay identical to the official panel. bar: null
-  // prevents its BarIconButton from registering click targets on the bar, and
-  // stubbing open/close/toggle blocks its hidden KeyboardPanel from mapping if
-  // anything invokes the omarchy.bluetooth IPC target.
-  Item {
-    visible: false
-    width: 0
-    height: 0
-    OfficialBluetooth.Panel {
-      id: btPanel
-      bar: null
-      function open() {}
-      function close() {}
-      function toggle() {}
-    }
-  }
 
   readonly property var adapter: btPanel.adapter
   readonly property bool btOn: !!adapter && adapter.enabled
@@ -490,11 +286,8 @@ ColumnLayout {
 
   Component.onCompleted: refreshBtRows()
   Component.onDestruction: {
+    if (scannerDevice) scannerDevice.scannerEnabled = false
     if (btOwesDiscoveryStop && adapter !== null && adapter.discovering) adapter.discovering = false
-  }
-
-  function toggleBluetooth() {
-    btPanel.toggleBluetooth()
   }
 
   function activateBluetooth(row) {
@@ -516,19 +309,53 @@ ColumnLayout {
     btPanel.forgetDevice(dev)
   }
 
+  // --------------------------------------------------------- do not disturb
+
+  property bool dnd: false
+  property bool wantDnd: false
+
+  function refreshDnd() {
+    if (dndProc.running) return
+    var res = IpcRegistry.call("notifications", "isDnd", [])
+    var state = res.ran ? res.output.trim() : ""
+    if (state === "on" || state === "off") dnd = state === "on"
+  }
+
+  function toggleDnd() {
+    dnd = !dnd
+    wantDnd = dnd
+    sendDnd()
+  }
+
+  function sendDnd() {
+    if (dndProc.running) return
+    dndProc.command = ["omarchy-shell", "notifications", "setDnd", wantDnd ? "on" : "off"]
+    dndProc.running = true
+  }
+
+  Process {
+    id: dndProc
+    running: false
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        var state = String(text).trim()
+        if (state !== "on" && state !== "off") return
+        if ((state === "on") !== cc.wantDnd) Qt.callLater(cc.sendDnd)
+        else cc.dnd = cc.wantDnd
+      }
+    }
+  }
+
   // --------------------------------------------------------- night light
 
-  // omarchy hands its first-party service proxies (night light, media) only to
-  // kind "bar" plugins, never to a bar-widget, so night light goes through the
-  // service's IPC target and media through MPRIS directly.
+  // omarchy hands its first-party service proxies only to kind "bar" plugins,
+  // so night light reads state in-process via IpcRegistry (avoiding socket
+  // leaks from periodic omarchy-shell spawns).
   property bool nightKnown: false
   property bool nightOn: false
-  // The service applies the temperature asynchronously, so a status poll right
-  // after a toggle still reports the old state.
   property double nightHoldUntil: 0
 
-  // In-process, not omarchy-shell: each of its calls leaks a Socket in the
-  // shell until exit (see BarWidget.qml pollState).
   function refreshNight() {
     if (Date.now() < nightHoldUntil) return
     var result = IpcRegistry.call("nightlight", "status", [])
@@ -548,123 +375,71 @@ ColumnLayout {
 
   // --------------------------------------------------------------- audio
 
-  readonly property var pwNodes: Pipewire.nodes ? Pipewire.nodes.values : []
-  readonly property var sink: Pipewire.defaultAudioSink
-  readonly property var source: Pipewire.defaultAudioSource
+  readonly property var sinkRows: open && expanded === "output" ? audioPanel.rowSnapshot(audioPanel.audioSinks) : []
+  readonly property var sourceRows: open && expanded === "input" ? audioPanel.rowSnapshot(audioPanel.audioSources) : []
 
-  // omarchy-audio-output-sink resolves the default output through any tuning
-  // filter to the physical sink whose volume the keys and OSD use.
-  property string volumeSinkName: ""
-  readonly property var volumeSink: {
-    if (volumeSinkName === "" || !sink) return sink
-    if (volumeSinkName === String(sink.name)) return sink
-    for (var i = 0; i < pwNodes.length; i++) {
-      var n = pwNodes[i]
-      if (n && n.isSink && !n.isStream && String(n.name) === volumeSinkName && n.audio) return n
-    }
-    return sink
-  }
-  onSinkChanged: resolveVolumeSink()
-
-  PwObjectTracker {
-    objects: [cc.volumeSink, cc.source].filter(function(n) { return !!n })
-  }
-
-  readonly property real outputVolume: volumeSink && volumeSink.audio ? volumeSink.audio.volume : 0
-  readonly property real inputVolume: source && source.audio ? source.audio.volume : 0
-
-  // Mute state comes from the audio server, not the PwNodes: Quickshell can keep
-  // unbound nodes around after a USB reconnect.
-  readonly property string masterControl: Quickshell.env("HOME") + "/.config/omarchy/plugins/omacom.notification-center/audio-master-control"
-  property bool outputMuted: false
-  property bool inputMuted: false
-
-  function refreshMute() { if (!muteProc.running) muteProc.running = true }
-  function resolveVolumeSink() { if (!volumeSinkProc.running) volumeSinkProc.running = true }
-
-  function runMute(action) {
-    muteProc.command = [masterControl, action]
-    muteProc.running = true
-  }
-  function toggleOutputMute() { if (!muteProc.running) runMute("sink-toggle") }
-  function toggleInputMute() { if (!muteProc.running) runMute("source-toggle") }
-
-  function setOutputVolume(v) {
-    if (volumeSink && volumeSink.audio) volumeSink.audio.volume = Math.max(0, Math.min(1, v))
-  }
-  function setInputVolume(v) {
-    if (source && source.audio) source.audio.volume = Math.max(0, Math.min(1, v))
-  }
-
-  function outputGlyph() {
-    if (outputMuted || outputVolume <= 0) return "󰝟"
-    if (outputVolume < 0.34) return "󰕿"
-    if (outputVolume < 0.67) return "󰖀"
-    return "󰕾"
-  }
-
-  property var sinkRows: []
-  property var sourceRows: []
-  property string defaultSinkName: ""
-  property string defaultSourceName: ""
-
-  function loadDevices(raw) {
-    var parts = String(raw || "").split("\n@@\n")
-    var sinks = [], sources = []
-    try {
-      JSON.parse(parts[0] || "[]").forEach(function(s) {
-        sinks.push({ id: String(s.properties["object.id"] || ""), name: s.name, label: s.description || s.name })
-      })
-      JSON.parse(parts[1] || "[]").forEach(function(s) {
-        if (s.properties["device.class"] === "monitor") return
-        sources.push({ id: String(s.properties["object.id"] || ""), name: s.name, label: s.description || s.name })
-      })
-    } catch (e) {
-      return
-    }
-    defaultSinkName = String(parts[2] || "").trim()
-    defaultSourceName = String(parts[3] || "").trim()
-    sinkRows = sinks
-    sourceRows = sources
-  }
-
-  function selectDevice(kind, row) {
-    if (!row.id || !row.name) return
-    Quickshell.execDetached([kind === "output" ? "omarchy-audio-output-set-default" : "omarchy-audio-input-set-default", row.id, row.name])
-    if (kind === "output") defaultSinkName = row.name
-    else defaultSourceName = row.name
+  function refreshAudioAvailability() {
+    if (!sinkAvailProc.running) sinkAvailProc.running = true
+    if (!sourceAvailProc.running) sourceAvailProc.running = true
   }
 
   Process {
-    id: muteProc
-    command: [cc.masterControl, "status"]
+    id: sinkAvailProc
+    command: ["omarchy-audio-sink-availability"]
     stdout: StdioCollector {
       waitForEnd: true
-      onStreamFinished: {
-        var f = String(text).trim().split(/\s+/)
-        if (f.length < 3) return
-        cc.outputMuted = f[1] !== "1"
-        cc.inputMuted = f[2] !== "1"
+      onStreamFinished: audioPanel.sinkAvailability = AudioModel.parseSinkAvailability(text)
+    }
+  }
+
+  Process {
+    id: sourceAvailProc
+    command: ["omarchy-audio-sink-availability", "sources"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: audioPanel.sourceAvailability = AudioModel.parseSinkAvailability(text)
+    }
+  }
+
+  // AirPods listening modes and per-bud battery while the popup is open.
+  property var airpodsState: ({})
+  readonly property bool hasListeningModes: airpodsState.mode !== undefined
+  readonly property var airpodsModeOptions: {
+    if (!hasListeningModes) return []
+    var opts = [{ value: "anc", label: "ANC" }]
+    if (audioPanel.hasAdaptive) opts.push({ value: "adaptive", label: "Adaptive" })
+    opts.push({ value: "transparency", label: "Transparency" })
+    return opts
+  }
+  readonly property string airpodsBattery: {
+    var battery = airpodsState.battery || {}
+    var parts = []
+    if (battery.left !== undefined) parts.push("L " + battery.left + "%")
+    if (battery.right !== undefined) parts.push("R " + battery.right + "%")
+    if (battery.single !== undefined) parts.push(battery.single + "%")
+    return parts.join(" · ")
+  }
+
+  function setAirpodsMode(mode) {
+    if (airpodsLink.object) airpodsLink.object.write(mode + "\n")
+  }
+
+  Instantiator {
+    id: airpodsLink
+    model: cc.open && audioPanel.airpodsAddress !== "" ? [audioPanel.airpodsAddress] : []
+    onObjectRemoved: cc.airpodsState = ({})
+
+    delegate: Process {
+      required property string modelData
+      command: ["omarchy-audio-airpods", modelData]
+      running: true
+      stdinEnabled: true
+      stdout: SplitParser {
+        onRead: function(line) {
+          try { cc.airpodsState = JSON.parse(line) } catch (e) {}
+        }
       }
-    }
-    onExited: command = [cc.masterControl, "status"]
-  }
-
-  Process {
-    id: volumeSinkProc
-    command: ["omarchy-audio-output-sink"]
-    stdout: StdioCollector {
-      waitForEnd: true
-      onStreamFinished: cc.volumeSinkName = String(text).trim()
-    }
-  }
-
-  Process {
-    id: deviceProc
-    command: ["bash", "-c", "pactl -f json list sinks; printf '\\n@@\\n'; pactl -f json list sources; printf '\\n@@\\n'; pactl get-default-sink; printf '\\n@@\\n'; pactl get-default-source"]
-    stdout: StdioCollector {
-      waitForEnd: true
-      onStreamFinished: cc.loadDevices(text)
+      onExited: cc.airpodsState = ({})
     }
   }
 
@@ -687,6 +462,7 @@ ColumnLayout {
   // ---------------------------------------------------------- components
 
   component Glyph: Text {
+    textFormat: Text.PlainText
     font.family: cc.fontFamily
     font.pixelSize: Style.font.body
     color: cc.colForeground
@@ -760,6 +536,7 @@ ColumnLayout {
         spacing: 0
         Text {
           Layout.fillWidth: true
+          textFormat: Text.PlainText
           text: tile.title
           font.family: cc.fontFamily
           font.pixelSize: Style.font.bodySmall
@@ -802,6 +579,7 @@ ColumnLayout {
     property string glyph: ""
     property string label: ""
     property string detail: ""
+    property color detailColor: cc.colDim
     property bool current: false
     signal clicked()
     Layout.fillWidth: true
@@ -830,11 +608,12 @@ ColumnLayout {
         elide: Text.ElideRight
       }
       Text {
+        textFormat: Text.PlainText
         text: lr.detail
         visible: text !== ""
         font.family: cc.fontFamily
         font.pixelSize: Style.font.caption
-        color: cc.colDim
+        color: lr.detailColor
       }
     }
     MouseArea {
@@ -848,7 +627,7 @@ ColumnLayout {
 
   component ListBox: BorderSurface {
     default property alias rows: rowsColumn.data
-    property real maxHeight: Style.space(180)
+    property real maxHeight: Style.space(220)
     Layout.fillWidth: true
     implicitHeight: Math.min(rowsColumn.implicitHeight + Style.space(8), maxHeight)
     radius: Math.min(Style.space(8), cc.cardRadius)
@@ -902,6 +681,7 @@ ColumnLayout {
     Text {
       Layout.preferredWidth: Style.space(34)
       horizontalAlignment: Text.AlignRight
+      textFormat: Text.PlainText
       text: vr.muted ? "Muted" : Math.round(vr.value * 100) + "%"
       font.family: cc.fontFamily
       font.pixelSize: Style.font.caption
@@ -922,13 +702,13 @@ ColumnLayout {
     rowSpacing: Style.space(8)
 
     Tile {
-      glyph: cc.wiredUp && cc.connectedSsid === "" ? "󰈀" : (cc.wifiOn ? "󰖩" : "󰖪")
+      glyph: netPanel.icon
       title: "Wi-Fi"
       subtitle: cc.networkLabel
       active: cc.wifiOn
       expandable: true
       isExpanded: cc.expanded === "network"
-      onToggled: Networking.wifiEnabled = !Networking.wifiEnabled
+      onToggled: netPanel.toggleNetwork()
       onExpandToggled: cc.toggleExpanded("network")
     }
 
@@ -939,7 +719,7 @@ ColumnLayout {
       active: cc.btOn
       expandable: true
       isExpanded: cc.expanded === "bluetooth"
-      onToggled: cc.toggleBluetooth()
+      onToggled: btPanel.toggleBluetooth()
       onExpandToggled: cc.toggleExpanded("bluetooth")
     }
 
@@ -948,7 +728,7 @@ ColumnLayout {
       title: "Do Not Disturb"
       subtitle: cc.dnd ? "On" : "Off"
       active: cc.dnd
-      onToggled: cc.dndToggleRequested()
+      onToggled: cc.toggleDnd()
     }
 
     Tile {
@@ -962,24 +742,123 @@ ColumnLayout {
 
   ListBox {
     visible: cc.expanded === "network"
+    maxHeight: Style.space(260)
 
     ListRow {
-      visible: cc.wifiRows.length === 0
+      visible: netPanel.hasCaptivePortal
+      glyph: "󰤩"
+      label: "Sign in to Wi-Fi network"
+      detail: "Open"
+      detailColor: Commons.Color.urgent
+      onClicked: netPanel.openCaptivePortal()
+    }
+
+    ListRow {
+      visible: netPanel.wifiNetworks.length === 0
       label: !cc.wifiDevice ? "No Wi-Fi adapter" : (cc.wifiOn ? "Scanning…" : "Wi-Fi is off")
     }
 
     Repeater {
-      model: cc.wifiRows
-      delegate: ListRow {
+      model: cc.expanded === "network" ? netPanel.wifiNetworks : []
+      delegate: ColumnLayout {
         required property var modelData
-        readonly property bool isBusy: cc.wifiBusy && cc.wifiActionSsid === modelData.ssid
-        glyph: modelData.connected ? "󰄬" : (modelData.secured && !modelData.known ? "󰌾" : "󰤨")
-        label: modelData.ssid
-        detail: isBusy
-          ? (cc.wifiActionKind === "disconnect" ? "Disconnecting…" : "Connecting…")
-          : (modelData.connected ? "Connected" : (modelData.known ? "Saved" : modelData.strength + "%"))
-        current: modelData.connected || cc.passwordSsid === modelData.ssid
-        onClicked: cc.activateWifi(modelData)
+        required property int index
+
+        readonly property string sectionTitle: netPanel.wifiSectionTitle(index)
+        readonly property bool isBusy: netPanel.actionKind !== "" && netPanel.actionSsid === modelData.ssid
+        readonly property bool isFailed: netPanel.failureReason !== "" && netPanel.failureSsid === modelData.ssid
+        readonly property bool secured: netPanel.requiresCredentials(modelData.security)
+        readonly property bool canForget: netPanel.canForgetNetwork(modelData) && !netPanel.busy
+
+        Connections {
+          target: netPanel.networkForSsid(modelData.ssid)
+          function onConnectionFailed(reason) {
+            var ours = netPanel.actionKind === "connect" && netPanel.actionSsid === (modelData.ssid || "")
+            netPanel.failNetworkAction(netPanel.networkForSsid(modelData.ssid), reason)
+            if (ours && netPanel.shouldRepromptPassphrase(reason, secured, netPanel.isEnterpriseSecurity(modelData.security)))
+              netPanel.openPasswordPrompt(modelData.ssid)
+          }
+        }
+
+        Layout.fillWidth: true
+        spacing: 0
+
+        Text {
+          visible: sectionTitle !== ""
+          Layout.fillWidth: true
+          Layout.leftMargin: Style.space(8)
+          Layout.rightMargin: Style.space(8)
+          Layout.topMargin: index > 0 ? Style.space(6) : Style.space(2)
+          Layout.bottomMargin: Style.space(2)
+          textFormat: Text.PlainText
+          text: sectionTitle
+          font.family: cc.fontFamily
+          font.pixelSize: Style.font.caption
+          font.bold: true
+          font.letterSpacing: 1
+          color: cc.colDim
+        }
+
+        BorderSurface {
+          Layout.fillWidth: true
+          implicitHeight: Style.space(28)
+          radius: Math.min(Style.space(6), cc.cardRadius)
+          color: wifiRowHover.hovered ? cc.colBorder : "transparent"
+
+          HoverHandler { id: wifiRowHover }
+
+          MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: cc.activateWifi(modelData)
+          }
+
+          RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: Style.space(8)
+            anchors.rightMargin: Style.space(6)
+            spacing: Style.space(8)
+
+            Glyph {
+              text: modelData.connected ? "󰄬" : (secured && !modelData.known ? "󰌾" : netPanel.wifiIconFor(modelData.signal))
+              color: modelData.connected || netPanel.passwordSsid === modelData.ssid ? cc.colAccent : cc.colDim
+            }
+
+            Text {
+              Layout.fillWidth: true
+              textFormat: Text.PlainText
+              text: modelData.ssid
+              font.family: cc.fontFamily
+              font.pixelSize: Style.font.bodySmall
+              font.bold: modelData.connected || netPanel.passwordSsid === modelData.ssid
+              color: modelData.connected || netPanel.passwordSsid === modelData.ssid ? cc.colAccent : cc.colForeground
+              elide: Text.ElideRight
+            }
+
+            Text {
+              textFormat: Text.PlainText
+              text: isBusy
+                ? (netPanel.actionKind === "disconnect" ? "Disconnecting…" : (netPanel.actionKind === "forget" ? "Forgetting…" : "Connecting…"))
+                : (isFailed ? netPanel.failureReason
+                  : (modelData.connected ? "Connected" : (modelData.known ? "Saved" : modelData.signal + "%")))
+              visible: text !== ""
+              font.family: cc.fontFamily
+              font.pixelSize: Style.font.caption
+              color: isFailed ? Commons.Color.urgent : (isBusy ? cc.colForeground : cc.colDim)
+            }
+
+            PanelActionButton {
+              visible: canForget && wifiRowHover.hovered
+              iconText: "󰅙"
+              tooltipText: "Forget"
+              foreground: cc.colDim
+              hoverColor: cc.colForeground
+              fontFamily: cc.fontFamily
+              fontSize: Style.font.caption
+              onClicked: netPanel.forget(modelData)
+            }
+          }
+        }
       }
     }
   }
@@ -987,7 +866,7 @@ ColumnLayout {
   // Kept outside the scrollable ListBox so the passphrase field stays visible
   // regardless of how many networks are in range and keeps focus across scans.
   BorderSurface {
-    visible: cc.expanded === "network" && cc.passwordSsid !== ""
+    visible: cc.expanded === "network" && netPanel.passwordSsid !== ""
     Layout.fillWidth: true
     implicitHeight: passColumn.implicitHeight + Style.space(16) + borderTop + borderBottom
     radius: Math.min(Style.space(8), cc.cardRadius)
@@ -1009,7 +888,7 @@ ColumnLayout {
         Text {
           Layout.fillWidth: true
           textFormat: Text.PlainText
-          text: "Join " + cc.passwordSsid
+          text: "Join " + netPanel.passwordSsid
           font.family: cc.fontFamily
           font.pixelSize: Style.font.caption
           font.bold: true
@@ -1023,8 +902,8 @@ ColumnLayout {
           tooltipText: "Cancel"
           foreground: cc.colDim
           fontFamily: cc.fontFamily
-          enabled: !cc.wifiBusy
-          onClicked: cc.cancelPasswordPrompt()
+          enabled: !netPanel.busy
+          onClicked: netPanel.cancelPasswordPrompt()
         }
       }
 
@@ -1037,11 +916,11 @@ ColumnLayout {
         accent: cc.colAccent
         font.pixelSize: Style.font.bodySmall
         verticalPadding: Style.spacing.xs
-        enabled: !cc.wifiBusy
+        enabled: !netPanel.busy
         onAccepted: passField.forceActiveFocus()
         Keys.onEscapePressed: function(event) {
           event.accepted = true
-          if (!cc.wifiBusy) cc.cancelPasswordPrompt()
+          if (!netPanel.busy) netPanel.cancelPasswordPrompt()
         }
       }
 
@@ -1059,11 +938,11 @@ ColumnLayout {
           accent: cc.colAccent
           font.pixelSize: Style.font.bodySmall
           verticalPadding: Style.spacing.xs
-          enabled: !cc.wifiBusy
+          enabled: !netPanel.busy
           onAccepted: cc.submitPassphrase()
           Keys.onEscapePressed: function(event) {
             event.accepted = true
-            if (!cc.wifiBusy) cc.cancelPasswordPrompt()
+            if (!netPanel.busy) netPanel.cancelPasswordPrompt()
           }
         }
 
@@ -1072,14 +951,14 @@ ColumnLayout {
           tooltipText: cc.passRevealed ? "Hide password" : "Show password"
           foreground: cc.colForeground
           fontFamily: cc.fontFamily
-          enabled: !cc.wifiBusy
+          enabled: !netPanel.busy
           onClicked: cc.passRevealed = !cc.passRevealed
         }
 
         Button {
-          text: cc.wifiBusy ? "Joining…" : "Join"
+          text: netPanel.busy ? "Joining…" : "Join"
           bordered: true
-          enabled: !cc.wifiBusy && passField.text.length > 0 && (!cc.passwordEnterprise || idField.text.trim().length > 0)
+          enabled: !netPanel.busy && passField.text.length > 0 && (!cc.passwordEnterprise || idField.text.trim().length > 0)
           opacity: enabled ? 1 : 0.45
           foreground: cc.colForeground
           accent: cc.colAccent
@@ -1091,29 +970,16 @@ ColumnLayout {
       }
 
       Text {
-        visible: cc.wifiError !== ""
+        visible: netPanel.failureReason !== "" && netPanel.failureSsid === netPanel.passwordSsid
         Layout.fillWidth: true
         textFormat: Text.PlainText
-        text: cc.wifiError
+        text: netPanel.failureReason
         font.family: cc.fontFamily
         font.pixelSize: Style.font.caption
         color: Commons.Color.urgent
         wrapMode: Text.WordWrap
       }
     }
-  }
-
-  Text {
-    visible: cc.expanded === "network" && cc.passwordSsid === "" && cc.wifiError !== ""
-    Layout.fillWidth: true
-    Layout.leftMargin: Style.space(4)
-    Layout.rightMargin: Style.space(4)
-    textFormat: Text.PlainText
-    text: cc.wifiError
-    font.family: cc.fontFamily
-    font.pixelSize: Style.font.caption
-    color: Commons.Color.urgent
-    wrapMode: Text.WordWrap
   }
 
   ListBox {
@@ -1173,7 +1039,6 @@ ColumnLayout {
         }
 
         BorderSurface {
-          id: btRow
           Layout.fillWidth: true
           implicitHeight: Style.space(28)
           radius: Math.min(Style.space(6), cc.cardRadius)
@@ -1260,14 +1125,42 @@ ColumnLayout {
   }
 
   VolumeRow {
-    glyph: cc.outputGlyph()
-    value: cc.outputVolume
-    muted: cc.outputMuted
-    available: !!cc.volumeSink
+    glyph: audioPanel.outputIcon()
+    value: audioPanel.outputVolume
+    muted: audioPanel.outputMuted
+    available: audioPanel.hasOutput
     isExpanded: cc.expanded === "output"
-    onMoved: function(v) { cc.setOutputVolume(v) }
-    onMuteToggled: cc.toggleOutputMute()
+    onMoved: function(v) { audioPanel.setOutputVolume(v) }
+    onMuteToggled: audioPanel.toggleOutputMute()
     onExpandToggled: cc.toggleExpanded("output")
+  }
+
+  RowLayout {
+    visible: cc.hasListeningModes
+    Layout.fillWidth: true
+    spacing: Style.space(8)
+
+    ButtonGroup {
+      options: cc.airpodsModeOptions
+      value: cc.airpodsState.mode || ""
+      foreground: cc.colForeground
+      accent: cc.colAccent
+      fontFamily: cc.fontFamily
+      fontSize: Style.font.caption
+      focusable: false
+      onChanged: function(mode) { cc.setAirpodsMode(mode) }
+    }
+
+    Item { Layout.fillWidth: true }
+
+    Text {
+      visible: cc.airpodsBattery !== ""
+      textFormat: Text.PlainText
+      text: cc.airpodsBattery
+      font.family: cc.fontFamily
+      font.pixelSize: Style.font.caption
+      color: cc.colDim
+    }
   }
 
   ListBox {
@@ -1276,22 +1169,23 @@ ColumnLayout {
       model: cc.sinkRows
       delegate: ListRow {
         required property var modelData
-        glyph: "󰓃"
-        label: modelData.label
-        current: modelData.name === cc.defaultSinkName
-        onClicked: cc.selectDevice("output", modelData)
+        readonly property var node: audioPanel.nodeFor(modelData)
+        glyph: audioPanel.sinkGlyph(node)
+        label: audioPanel.sinkLabel(node)
+        current: AudioModel.isActiveSink(audioPanel.sink, node, audioPanel.selectedSinkName)
+        onClicked: if (node) audioPanel.setDefaultSink(node)
       }
     }
   }
 
   VolumeRow {
-    glyph: cc.inputMuted ? "󰍭" : "󰍬"
-    value: cc.inputVolume
-    muted: cc.inputMuted
-    available: !!cc.source
+    glyph: audioPanel.inputIcon()
+    value: audioPanel.inputVolume
+    muted: audioPanel.inputMuted
+    available: audioPanel.hasInput
     isExpanded: cc.expanded === "input"
-    onMoved: function(v) { cc.setInputVolume(v) }
-    onMuteToggled: cc.toggleInputMute()
+    onMoved: function(v) { audioPanel.setInputVolume(v) }
+    onMuteToggled: audioPanel.toggleInputMute()
     onExpandToggled: cc.toggleExpanded("input")
   }
 
@@ -1301,10 +1195,11 @@ ColumnLayout {
       model: cc.sourceRows
       delegate: ListRow {
         required property var modelData
-        glyph: "󰍬"
-        label: modelData.label
-        current: modelData.name === cc.defaultSourceName
-        onClicked: cc.selectDevice("input", modelData)
+        readonly property var node: audioPanel.nodeFor(modelData)
+        glyph: audioPanel.sourceGlyph(node)
+        label: audioPanel.nodeLabel(node)
+        current: !!node && !!audioPanel.source && node.id === audioPanel.source.id
+        onClicked: if (node) audioPanel.setDefaultSource(node)
       }
     }
   }
@@ -1349,6 +1244,7 @@ ColumnLayout {
         spacing: 0
         Text {
           Layout.fillWidth: true
+          textFormat: Text.PlainText
           text: cc.hasMedia ? (cc.player.trackTitle || cc.player.identity || "") : ""
           font.family: cc.fontFamily
           font.pixelSize: Style.font.bodySmall
@@ -1358,6 +1254,7 @@ ColumnLayout {
         }
         Text {
           Layout.fillWidth: true
+          textFormat: Text.PlainText
           text: cc.hasMedia ? (cc.player.trackArtist || "") : ""
           visible: text !== ""
           font.family: cc.fontFamily

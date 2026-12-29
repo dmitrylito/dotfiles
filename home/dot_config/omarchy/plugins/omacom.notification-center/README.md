@@ -5,17 +5,15 @@ built-in notification service.
 
 It adds:
 
-- a control-center block above the tabs: Wi-Fi, Bluetooth, Do Not Disturb
-  and Night Light tiles (click toggles, chevron expands networks / paired
-  devices), output and input volume sliders with device pickers, and a
-  now-playing card. It replaces the separate network, Bluetooth and audio bar
-  buttons; mute state goes through the bundled `audio-master-control` script;
 - a list of recent notifications with relative timestamps;
 - per-notification dismissal and a Clear action;
-- a Do Not Disturb toggle (right-click the bell, or its tile in the popup);
+- a Do Not Disturb toggle (right-click the bell);
 - a Reminders tab that lists, creates, reschedules and cancels the timers
   behind `omarchy reminder`;
 - an IPC toggle for keybinds: `omarchy-shell shell toggle omacom.notification-center`.
+
+Quick toggles, Wi-Fi, Bluetooth, audio and media live in the companion
+`dmitrylito.control-center` bar widget.
 
 The popup always opens on the Notifications tab; Reminders is one click away
 and never steals the default view.

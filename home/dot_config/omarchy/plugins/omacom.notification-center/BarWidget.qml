@@ -1,6 +1,5 @@
-// Bell bar widget: control-center tiles and sliders (ControlCenter.qml), the
-// recent-notification list, reminder management, and a DND toggle for the
-// dmitrylito.notifications service. Notification history is read from the
+// Bell bar widget: the recent-notification list, reminder management, and a
+// DND toggle for the dmitrylito.notifications service. Notification history is read from the
 // service's history.json and edited through its `forget`/`clear` IPC; the live
 // toast count and DND come from its `count`/`isDnd` IPC; reminders come from
 // `omarchy reminder`, which backs each one with a transient systemd user timer.
@@ -422,42 +421,20 @@ BarWidget {
     owner: root
     open: root.popupOpen
     focusTarget: keyCatcher
-    contentWidth: popup.fittedContentWidth(Style.space(440))
-    contentHeight: popup.cappedContentHeight(Style.space(820))
+    contentWidth: popup.fittedContentWidth(Style.space(420))
+    contentHeight: popup.cappedContentHeight(Style.space(620))
 
     PanelKeyCatcher {
       id: keyCatcher
       anchors.fill: parent
       // Every key on the Reminders tab belongs to a text field, and the
       // catcher's hjkl / x / space bindings would eat them.
-      blocked: root.activeTab === "reminders" || controls.editing
+      blocked: root.activeTab === "reminders"
       onCloseRequested: root.close()
 
       ColumnLayout {
         anchors.fill: parent
         spacing: Style.space(10)
-
-        ControlCenter {
-          id: controls
-          Layout.fillWidth: true
-          bar: root.bar
-          open: root.popupOpen
-          dnd: root.dnd
-          colForeground: root.colForeground
-          colDim: root.colDim
-          colBorder: root.colBorder
-          colSurface: root.colSurface
-          colAccent: root.colAccent
-          cardRadius: root.cardRadius
-          onDndToggleRequested: root.toggleDnd()
-          onEditingChanged: if (!editing && root.popupOpen && root.activeTab !== "reminders") {
-            Qt.callLater(function() {
-              if (root.popupOpen && !controls.editing && root.activeTab !== "reminders") keyCatcher.forceActiveFocus()
-            })
-          }
-        }
-
-        PanelSeparator { Layout.fillWidth: true }
 
         // ----------------------------------------- tabs
         RowLayout {

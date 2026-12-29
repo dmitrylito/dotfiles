@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "dmitrylito.control-center",
+  "name": "Control Center",
+  "version": "1.0.0",
+  "author": "dmitrylito",
+  "description": "Quick toggles, Wi-Fi, Bluetooth, audio and media controls",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Control Center",
+    "description": "Wi-Fi, Bluetooth, DND, Night Light, audio and media",
+    "category": "Status",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}
