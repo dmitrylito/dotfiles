@@ -117,12 +117,6 @@ BarWidget {
     return ""
   }
 
-  readonly property string icon: {
-    if (dnd) return "󰂛"
-    if (liveCount > 0) return "󱅫"
-    return "󰂚"
-  }
-
   // Theme palette (mirrors the notification cards so the popup matches the
   // rest of the notification stack).
   readonly property color colForeground: Commons.Color.foreground
@@ -401,9 +395,29 @@ BarWidget {
     id: button
     anchors.fill: parent
     bar: root.bar
-    text: root.icon
+    labelVisible: false
+    hasVisualContent: true
+    fixedWidth: vertical ? -1 : Style.space(10)
+    fixedHeight: vertical ? Style.space(10) : -1
     active: root.liveCount > 0 && !root.dnd
     tooltipText: root.dnd ? "Do Not Disturb" : "Notifications"
+
+    Rectangle {
+      anchors.centerIn: parent
+      width: button.vertical ? Style.space(14) : Math.max(2, Math.round(Style.space(2)))
+      height: button.vertical ? Math.max(2, Math.round(Style.space(2))) : Style.space(14)
+      radius: Math.min(width, height) / 2
+      scale: button.pressScale
+      color: button.active ? button.activeColor : button.foreground
+      opacity: root.dnd ? 0.25 : (button.active ? 1.0 : (button.tooltipHovered ? 0.95 : 0.6))
+
+      Behavior on opacity {
+        NumberAnimation { duration: Style.duration(140); easing.type: Easing.OutCubic }
+      }
+      Behavior on color {
+        ColorAnimation { duration: Style.duration(160) }
+      }
+    }
 
     onPressed: function(b) {
       if (b === Qt.RightButton) {
