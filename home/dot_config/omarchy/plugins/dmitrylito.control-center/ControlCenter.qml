@@ -529,6 +529,7 @@ ColumnLayout {
     signal expandToggled()
 
     Layout.fillWidth: true
+    Layout.preferredWidth: 1
     Layout.preferredHeight: Style.space(48)
     radius: Math.min(Style.space(12), cc.cardRadius + Style.space(6))
     color: active ? cc.colAccent : (tileArea.containsMouse ? cc.colBorder : cc.colSurface)
@@ -709,6 +710,182 @@ ColumnLayout {
     color: cc.colDim
   }
 
+  component CompactToggle: BorderSurface {
+    id: ct
+    property string glyph: ""
+    property string title: ""
+    property bool active: false
+    property bool available: true
+    signal toggled()
+
+    Layout.fillWidth: true
+    Layout.preferredWidth: 1
+    Layout.preferredHeight: Style.space(32)
+    radius: Math.min(Style.space(10), cc.cardRadius + Style.space(4))
+    color: active ? cc.colAccent : (ctArea.containsMouse ? cc.colBorder : cc.colSurface)
+    borderSpec: Border.flat(active ? cc.colAccent : cc.colBorder, Style.normalBorderWidth)
+    opacity: available ? 1 : 0.45
+
+    readonly property color ink: active ? Commons.Color.background : cc.colForeground
+
+    MouseArea {
+      id: ctArea
+      anchors.fill: parent
+      hoverEnabled: true
+      enabled: ct.available
+      cursorShape: ct.available ? Qt.PointingHandCursor : Qt.ArrowCursor
+      onClicked: ct.toggled()
+    }
+
+    RowLayout {
+      anchors.fill: parent
+      anchors.leftMargin: Style.space(10)
+      anchors.rightMargin: Style.space(10)
+      spacing: Style.space(6)
+
+      Glyph {
+        text: ct.glyph
+        color: ct.ink
+        font.pixelSize: Style.font.body
+      }
+      Text {
+        Layout.fillWidth: true
+        textFormat: Text.PlainText
+        text: ct.title
+        font.family: cc.fontFamily
+        font.pixelSize: Style.font.caption
+        font.bold: true
+        color: ct.ink
+        elide: Text.ElideRight
+      }
+    }
+  }
+
+  component DisplayLayoutMap: Item {
+    id: map
+    Layout.fillWidth: true
+
+    readonly property var bounds: {
+      var rects = monitorPanel.shownRects || []
+      var b = { x: 0, y: 0, w: 1, h: 1 }
+      if (rects.length === 0) return b
+      var right = -Infinity
+      var bottom = -Infinity
+      b.x = Infinity
+      b.y = Infinity
+      for (var i = 0; i < rects.length; i++) {
+        b.x = Math.min(b.x, rects[i].x)
+        b.y = Math.min(b.y, rects[i].y)
+        right = Math.max(right, rects[i].x + rects[i].w)
+        bottom = Math.max(bottom, rects[i].y + rects[i].h)
+      }
+      b.w = Math.max(1, right - b.x)
+      b.h = Math.max(1, bottom - b.y)
+      return b
+    }
+    readonly property real ratio: Math.min(width * 0.85 / bounds.w, Style.space(96) / bounds.h)
+    readonly property real stackStep: Style.space(6)
+    readonly property int stackDepth: {
+      var depth = 0
+      var rects = monitorPanel.shownRects || []
+      for (var i = 0; i < rects.length; i++)
+        depth = Math.max(depth, (monitorPanel.mirroredBy[rects[i].name] || []).length)
+      return depth
+    }
+    implicitHeight: Math.max(Style.space(48), bounds.h * ratio + stackDepth * stackStep + Style.space(8))
+    readonly property real offsetX: (width - bounds.w * ratio - stackDepth * stackStep) / 2
+    readonly property real offsetY: (height - bounds.h * ratio + stackDepth * stackStep) / 2
+
+    Repeater {
+      model: monitorPanel.shownRects || []
+
+      Rectangle {
+        id: screenRect
+        required property var modelData
+
+        readonly property bool isCurrent: monitorPanel.layoutMovable && !!cc.activeDisplay && cc.activeDisplay.name === modelData.name
+        property real dragX: 0
+        property real dragY: 0
+        property real pressX: 0
+        property real pressY: 0
+        readonly property bool dragging: dragX !== 0 || dragY !== 0
+
+        x: map.offsetX + (modelData.x - map.bounds.x) * map.ratio + dragX
+        y: map.offsetY + (modelData.y - map.bounds.y) * map.ratio + dragY
+        width: Math.max(4, modelData.w * map.ratio - 2)
+        height: Math.max(4, modelData.h * map.ratio - 2)
+        z: dragging ? 1 : 0
+        radius: Math.min(Style.space(4), cc.cardRadius)
+        color: isCurrent ? Qt.rgba(cc.colAccent.r, cc.colAccent.g, cc.colAccent.b, 0.25) : cc.colSurface
+        border.width: isCurrent ? 2 : 1
+        border.color: isCurrent ? cc.colAccent : cc.colBorder
+
+        Repeater {
+          model: monitorPanel.mirroredBy[screenRect.modelData.name] || []
+
+          Rectangle {
+            required property int index
+            x: (index + 1) * map.stackStep
+            y: -(index + 1) * map.stackStep
+            z: -1 - index
+            width: screenRect.width
+            height: screenRect.height
+            radius: screenRect.radius
+            color: cc.colSurface
+            border.width: 1
+            border.color: cc.colBorder
+          }
+        }
+
+        Text {
+          anchors.centerIn: parent
+          width: parent.width - Style.space(6)
+          horizontalAlignment: Text.AlignHCenter
+          textFormat: Text.PlainText
+          text: [screenRect.modelData.name].concat(monitorPanel.mirroredBy[screenRect.modelData.name] || []).join(" + ")
+          color: cc.colForeground
+          font.family: cc.fontFamily
+          font.pixelSize: Style.font.caption
+          font.bold: screenRect.isCurrent
+          elide: Text.ElideRight
+        }
+
+        MouseArea {
+          readonly property bool canDrag: monitorPanel.layoutMovable && !monitorPanel.pendingRects
+          anchors.fill: parent
+          cursorShape: !canDrag ? Qt.ArrowCursor : (pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor)
+          preventStealing: true
+          onPressed: function(mouse) {
+            var point = mapToItem(map, mouse.x, mouse.y)
+            screenRect.pressX = point.x
+            screenRect.pressY = point.y
+          }
+          onPositionChanged: function(mouse) {
+            if (!canDrag || !(pressedButtons & Qt.LeftButton)) return
+            var point = mapToItem(map, mouse.x, mouse.y)
+            screenRect.dragX = point.x - screenRect.pressX
+            screenRect.dragY = point.y - screenRect.pressY
+          }
+          onReleased: {
+            var name = screenRect.modelData.name
+            var moved = Math.abs(screenRect.dragX) + Math.abs(screenRect.dragY) > 3
+            var x = map.bounds.x + (screenRect.x - map.offsetX) / map.ratio
+            var y = map.bounds.y + (screenRect.y - map.offsetY) / map.ratio
+            screenRect.dragX = 0
+            screenRect.dragY = 0
+            var snap = Style.space(8) / map.ratio
+            if (moved) monitorPanel.applyLayout(function() { return MonitorModel.dropDisplay(monitorPanel.layoutRects, name, x, y, snap) })
+            else monitorPanel.selectDisplay(name)
+          }
+          onCanceled: {
+            screenRect.dragX = 0
+            screenRect.dragY = 0
+          }
+        }
+      }
+    }
+  }
+
   component VolumeRow: RowLayout {
     id: vr
     property string glyph: ""
@@ -757,11 +934,9 @@ ColumnLayout {
 
   // -------------------------------------------------------------- layout
 
-  GridLayout {
+  RowLayout {
     Layout.fillWidth: true
-    columns: 2
-    columnSpacing: Style.space(8)
-    rowSpacing: Style.space(8)
+    spacing: Style.space(8)
 
     Tile {
       glyph: netPanel.icon
@@ -784,21 +959,25 @@ ColumnLayout {
       onToggled: btPanel.toggleBluetooth()
       onExpandToggled: cc.toggleExpanded("bluetooth")
     }
+  }
 
-    Tile {
+  RowLayout {
+    Layout.fillWidth: true
+    spacing: Style.space(8)
+
+    CompactToggle {
       glyph: cc.dnd ? "󰂛" : "󰂚"
       title: "Do Not Disturb"
-      subtitle: cc.dnd ? "On" : "Off"
       active: cc.dnd
       onToggled: cc.toggleDnd()
     }
 
-    Tile {
+    CompactToggle {
       glyph: "󰔎"
       title: "Night Light"
-      subtitle: !cc.nightKnown ? "Unavailable" : (cc.nightOn ? "On" : "Off")
       active: cc.nightOn
-      onToggled: if (cc.nightKnown) cc.toggleNight()
+      available: cc.nightKnown
+      onToggled: cc.toggleNight()
     }
   }
 
@@ -1349,11 +1528,27 @@ ColumnLayout {
       }
 
       ColumnLayout {
-        visible: monitorPanel.mirrorAvailable
+        visible: monitorPanel.layoutShown
         Layout.fillWidth: true
         spacing: Style.space(4)
-        SectionCaption { text: "DISPLAY MODE" }
+
+        RowLayout {
+          Layout.fillWidth: true
+          SectionCaption { text: "ARRANGEMENT" }
+          Text {
+            visible: monitorPanel.layoutMovable
+            textFormat: Text.PlainText
+            text: "Drag to arrange"
+            font.family: cc.fontFamily
+            font.pixelSize: Style.font.caption
+            color: cc.colDim
+          }
+        }
+
+        DisplayLayoutMap {}
+
         ChipGroup {
+          visible: monitorPanel.mirrorAvailable
           options: [
             { value: "extend", label: "Extend" },
             { value: "mirror", label: "Mirror" }

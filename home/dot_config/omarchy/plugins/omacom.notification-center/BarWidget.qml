@@ -118,9 +118,9 @@ BarWidget {
   }
 
   readonly property color colForeground: Qt.rgba(1, 1, 1, 0.94)
-  readonly property color colDim: Qt.rgba(1, 1, 1, 0.62)
+  readonly property color colDim: Qt.rgba(1, 1, 1, 0.65)
   readonly property color colBorder: Qt.rgba(1, 1, 1, 0.14)
-  readonly property color colSurface: Qt.rgba(1, 1, 1, 0.08)
+  readonly property color colSurface: Qt.rgba(1, 1, 1, 0.07)
   readonly property color colAccent: Commons.Color.accent
   readonly property int cardRadius: Style.cornerRadius
 
@@ -436,7 +436,7 @@ BarWidget {
     // PluginBarApi omits barSizeFor(screen), so on notched displays barThickness
     // falls back to the un-notched barSize while anchorWindow carries the real height.
     gap: Style.gapsOut + Math.max(0, Math.round((popup.barPos === "left" || popup.barPos === "right" ? popup.barW : popup.barH) - popup.barThickness))
-    borderSpec: Border.flat(Qt.rgba(1, 1, 1, 0.16), Math.max(1, Style.normalBorderWidth))
+    borderSpec: Border.flat(Qt.rgba(1, 1, 1, 0.18), Math.max(1, Style.normalBorderWidth))
     contentWidth: popup.fittedContentWidth(Style.space(420))
     contentHeight: popup.cappedContentHeight(Style.space(620))
 
@@ -447,13 +447,18 @@ BarWidget {
       // catcher's hjkl / x / space bindings would eat them.
       blocked: root.activeTab === "reminders"
       onCloseRequested: root.close()
+      onTextKey: root.close()
+      onMoveRequested: root.close()
+      onActivateRequested: root.close()
+      onDeleteRequested: root.close()
+      onTabRequested: root.close()
 
       // KeyboardPanel's BorderSurface card is keyCatcher.parent (contentHolder).parent;
       // tint it as smoked grey/black glass so Hyprland frosts the backdrop through it.
       Binding {
         target: keyCatcher.parent ? keyCatcher.parent.parent : null
         property: "color"
-        value: Qt.rgba(0.09, 0.09, 0.10, 0.48)
+        value: Qt.rgba(0.08, 0.08, 0.09, 0.28)
         when: !!(keyCatcher.parent && keyCatcher.parent.parent)
       }
       Binding {
