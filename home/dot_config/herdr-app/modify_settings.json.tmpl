@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+# modify_settings.json — manages ~/.config/herdr-app/settings.json without clobbering
+# clicks made in Herdr's Settings UI.
+#
+# Usage: not run by hand. chezmoi runs this on every `apply` with the current target on
+#        stdin and writes stdout back to ~/.config/herdr-app/settings.json.
+#
+# Policy:
+# - ENFORCED keys (worktrees.directory) stay aligned with global agent worktree rules.
+# - BASELINE / MAIN_LAYOUT_DEFAULTS only seed missing keys, so Settings > Look tweaks
+#   (pane gaps, theme, font size, line height, sounds) stick after you change them.
+
+import json
+import sys
+
+PROFILE = "{{ .profile | lower }}"
+
+BASELINE = {
+    "font": "JetBrainsMono Nerd Font",
+    "font_size": 13,
+    "font_ligatures": True,
+    "terminal_line_height": 1.15,
+    "terminal_cell_width": 1,
+    "terminal_scroll_speed": 1,
+}
+if PROFILE == "omarchy":
+    BASELINE["theme"] = "omarchy"
+
+MAIN_LAYOUT_DEFAULTS = {
+    "pane_gaps": "8",
+    "space_marks": "letter",
+    "sidebar_button": "rail",
+    "helpers": "show",
+}
+
+raw = sys.stdin.read()
+try:
+    current = json.loads(raw) if raw.strip() else {}
+except ValueError:
+    current = {}
+if not isinstance(current, dict):
+    current = {}
+
+for key, value in BASELINE.items():
+    current.setdefault(key, value)
+
+layouts = current.get("layouts")
+if not isinstance(layouts, dict):
+    layouts = {}
+    current["layouts"] = layouts
+main = layouts.get("main")
+if not isinstance(main, dict):
+    main = {}
+    layouts["main"] = main
+for key, value in MAIN_LAYOUT_DEFAULTS.items():
+    main.setdefault(key, value)
+
+worktrees = current.get("worktrees")
+if not isinstance(worktrees, dict):
+    worktrees = {}
+    current["worktrees"] = worktrees
+worktrees["directory"] = "~/Projects/worktrees"
+
+print(json.dumps(current, indent=2, ensure_ascii=False))

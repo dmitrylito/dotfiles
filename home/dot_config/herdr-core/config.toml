@@ -1,0 +1,14 @@
+# herdr-core (hc) configuration managed by chezmoi.
+# Applies across omarchy, mac, and server profiles.
+
+# Show a kept terminal's last saved screen above its recovered session/shell after crash or reboot.
+restore_screen = true
+
+# Seconds an unfinished draft holds incoming agent messages/notes after the last keypress (default: 60).
+draft_wait = 30
+
+# Default check-in timeout (seconds) for `hc run` / `hc wait` (default: 180).
+wait_timeout = 180
+
+# Allow parent agents to receive child status notes (blocked, error, exit).
+notes = true
