@@ -90,6 +90,9 @@ BarWidget {
     owner: root
     open: root.popupOpen
     focusTarget: keyCatcher
+    // PluginBarApi omits barSizeFor(screen), so on notched displays barThickness
+    // falls back to the un-notched barSize while anchorWindow carries the real height.
+    gap: Style.gapsOut + Math.max(0, Math.round((popup.barPos === "left" || popup.barPos === "right" ? popup.barW : popup.barH) - popup.barThickness))
     contentWidth: popup.fittedContentWidth(Style.space(380))
     contentHeight: popup.fittedContentHeight(controls.implicitHeight, Style.space(760))
 
