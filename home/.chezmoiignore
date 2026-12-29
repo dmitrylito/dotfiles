@@ -86,6 +86,7 @@
 .config/systemd/user/moshi-transcript-repair.service
 .config/systemd/user/moshi-transcript-repair.timer
 .gemini/config/skills/moshi-visuals
+.gemini/config/agents/
 .gemini/config/hooks/
 .gemini/config/hooks.json
 .gemini/config/mcp_config.json
