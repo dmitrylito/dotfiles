@@ -88,6 +88,7 @@
 .gemini/config/skills/moshi-visuals
 .gemini/config/hooks/
 .gemini/config/hooks.json
+.gemini/config/mcp_config.json
 .config/systemd/user/rclone-gdrive.service
 .config/systemd/user/window-time.service
 .config/systemd/user/graphical-session.target.wants/autoframe.service

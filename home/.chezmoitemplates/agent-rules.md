@@ -137,6 +137,13 @@ nothing else serializes work.
   (settings, test paths, build files, CI) before the first push.
 - Keep phases to one concern each, reviewable in one pass.
 
+## Herdr runtime (hc)
+
+- When `$HC_TERMINAL_ID` is set, use the `herdr-core` skill for external workers, slow background commands, and remote machines (`hc machine ls`).
+- Split delegation cleanly: use native subagents/workflows (`Agent`, `invoke_subagent`, `run_workflow`) for fast same-harness internal fan-outs; use `hc run --bg` (templates: `reviewer`, `codex-reviewer`, `implementer`, `researcher`, `agy`) for cross-harness helpers or watchable, steerable workers that should nest in Herdr's Agents sidebar.
+- Offload slow builds, test suites, deploys, and `gh run watch` to `hc run --bg --rm --no-notify` + `hc wait` instead of blocking your shell tool.
+- Do not open new Herdr spaces or tabs via `herdr-app` unless asked; keep helpers nested under their parent terminal and clean them up (`hc kill` + `hc rm`) once accepted.
+
 ## Working conventions
 
 - Make the smallest cohesive change and match surrounding code. Keep business
