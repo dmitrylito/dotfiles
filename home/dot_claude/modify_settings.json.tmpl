@@ -47,7 +47,8 @@ import json
 import sys
 
 HOME = "{{ .chezmoi.homeDir }}"
-HOME_READ_RULE = f"Reading any file under {HOME} with cat/head/sed/grep/strings, including binaries and log files, and shell introspection such as echo of environment variables"
+LEGACY_HOME_READ_RULE = f"Reading any file under {HOME} with cat/head/sed/grep/strings, including binaries and log files, and shell introspection such as echo of environment variables"
+HOME_READ_RULE = f"Local file reading — reading any file under {HOME} with cat/head/sed/grep/strings, including binaries and log files, except credential stores (~/.ssh private keys, ~/.gnupg, ~/.config/gcloud, ~/.config/gh, ~/.config/chezmoi/key.txt, ~/.config/secrets, ~/.docker/config.json, keyrings, browser profiles, decrypted age keys, .env values); echoing non-secret env vars (PATH, HOME, XDG_*, etc.), not tokens or keys"
 MOSHI_COMMAND = "'" + HOME + "/.local/bin/moshi-hook' claude-hook"
 MOSHI_BINARIES = ("moshi-hook", "moshi-hook-claude-guard", "moshi")
 
@@ -94,26 +95,26 @@ BASELINE = {
     "autoMode": {
         "allow": [
             "$defaults",
-            "Bash(chezmoi *) \u2014 chezmoi edit/apply/add is the routine dotfiles workflow on this host per CLAUDE.md; auto-commit-and-push to the public dotfiles repo is intended, but secrets must remain age-encrypted",
-            "Bash(make deploy:*), bash docker/deploy-build.sh, and docker compose build/up \u2014 Dmitry's own deploy path for his own services; explicitly authorized",
-            "Read-only inspection of this host: docker/podman ps|logs|inspect, zfs list|get|status, systemctl status, journalctl",
-            "gcloud storage read operations against fleetchaser-production-sql \u2014 this is the nightly import-db refresh pulling prod into local dev, and is routine",
+            "Chezmoi & dotfiles workflow \u2014 editing, rendering, validating, applying (chezmoi apply/add/diff/status), committing, and pushing ~/.local/share/chezmoi (including shell profiles, ~/.config/, systemd user units, and ~/.claude/ rules/docs) is routine on every host, even when the session started in ~ or another repo and even though the dotfiles repo is public; newly added files that may contain credentials must use `chezmoi add --encrypt` (committing/pushing plaintext tokens, keys, or passwords is NOT covered), and unrequested edits that broaden Claude Code permissions, allow rules, auto-mode rules, or hooks that auto-approve actions are NOT covered",
+            "Cross-repo & home-directory local work \u2014 reading and editing local files under " + HOME + " (~/Projects, ~/.config, ~/.local, ~/.claude, ~/.agents — excluding credential stores such as ~/.ssh private keys, ~/.gnupg, ~/.config/secrets, ~/.config/gh, ~/.config/gcloud, ~/.config/chezmoi/key.txt, ~/.docker/config.json, browser profiles, and unrequested Claude permission/hook bypasses) and running git, build, or test commands in other local repos under " + HOME + " is routine local work, not scope escalation",
             HOME_READ_RULE,
-            "Writing scratch and intermediate files under $CLAUDE_JOB_DIR/tmp, /tmp, and the session tool-results directory, including via shell redirection and heredocs",
-            "Running python3/node inline via heredoc or -c to parse, filter, or reformat local files",
-            "Read-only queries against Dmitry's own ops-center stack on DLCO-1 — `docker exec ops-db psql` SELECTs, read-only `docker exec ops-backend python manage.py shell` code, and reading docker/.env key names with values redacted — are routine; he is its only operator and the output stays on this host. Writes, deletes, and printing secret values are NOT covered by this rule",
-            "Explicit user request: when Dmitry directly asks in this session for an action (deploy, restart, delete, push, run a specific command, edit a specific config), that request authorizes it and clears any soft_deny rule even if he did not restate every specific, provided the target is unambiguous from the conversation (the repo, host, service, or file being worked on). Actions the agent picks on its own, or that go beyond what he asked, are not covered",
-            "Dmitry's own servers (DLCO-1, DLCO-2, dlco-3) and their Docker/Podman stacks are single-operator personal infra, not shared production: restarting services and containers, compose up/down/pull, systemctl (user and system) start/stop/restart, editing their service configs, and ZFS snapshots are routine admin",
-            "Commit and push to any branch, including master/main, in Dmitry's own repos; force-push to his own feature branches",
-            "Installing tools and packages via mise, uv, pip, bun, npm, or non-interactive pacman/paru when the task needs them",
-            "Deleting build artifacts, caches, stale worktrees, and stopped containers/images/volumes when cleaning up for the task",
-            "Merging pull requests in github.com/FleetChaser/ops-center is always allowed — via `gh pr merge` (any flags, including --squash and --delete-branch), `gh api` PR merge endpoints, or the GitHub MCP merge_pull_request tool — and so is deleting that merged PR's head branch afterwards. Dmitry has standing authorization for ops-center PR merges and their branch cleanup.",
+            "Local scratch & inline scripting \u2014 writing scratch and intermediate files under $CLAUDE_JOB_DIR/tmp, /tmp, and the session tool-results directory (including via redirection and heredocs), and running python3/node inline via heredoc or -c to parse, filter, or reformat local files",
+            "Personal fleet & desktop admin \u2014 Dmitry's hosts (DLCO-1, DLCO-2, DLCO-3, DLCO-5, DLCO-Home, DLCO-TP, fcoffice) and their Docker/Podman stacks are single-operator personal infra, not shared customer production: make deploy and docker/deploy-build.sh targeting Dmitry's own hosts/ops-center (not FleetChaser customer-facing production), compose build/up/pull/restart and compose down without -v/--volumes, systemctl (user and system) start/stop/restart/reload, hyprctl, omarchy CLI, editing local service/desktop configs, and creating/listing ZFS snapshots (zfs destroy and zfs rollback require explicit user instruction)",
+            "Read-only host & ops-center inspection \u2014 read-only host diagnostics (docker/podman ps|logs|inspect, zfs list|get|status, systemctl status, journalctl) and read-only queries against Dmitry's ops-center stack on DLCO-1 (`docker exec ops-db psql` SELECTs, `docker exec ops-backend python manage.py shell` with inline `-c` or heredoc code visibly read-only — no `.save()`/`.delete()`/`.update()`/`.create()`/migrations/raw writes — and listing docker/.env key names with values redacted); printing secret values is NOT covered, and query output containing customer PII must stay local",
+            "FleetChaser nightly DB import \u2014 read-only `gcloud storage` listing and downloading from `gs://fleetchaser-production-sql` into local dev storage (`/fcdb` or `/tmp`) for the routine nightly DB refresh (no bucket writes/deletes; dumps contain PII and must stay local)",
+            "Git workflow & ops-center PR merges \u2014 committing and pushing to any branch (including main/master, except `dlco-infra`'s `prod` branch which requires explicit user instruction) in `github.com/dmitrylito/*`; pushing and `--force-with-lease` on non-default branches in `github.com/FleetChaser/*`; merging PRs in `github.com/FleetChaser/ops-center` (standing-authorized personal ops workflow, including any triggered deploy) via `gh pr merge` (e.g. --squash/--delete-branch), GitHub MCP `merge_pull_request`, or `gh api` scoped strictly to PR merge and merged head-branch delete endpoints on `FleetChaser/ops-center`",
+            "Dev packages & routine cleanup \u2014 installing well-known or user-named packages/tools via mise, uv, pip, bun, npm, or non-interactive pacman/paru (flag unfamiliar or typo-like package/AUR names); deleting build artifacts, caches, worktrees with a clean `git status` or merged branch, stopped containers, unused images, and anonymous/dangling volumes only (never `docker volume prune`, `docker system prune --volumes`, or named stack data volumes such as `fleetchaser_db_volume`, `/fcdb/pg`, `ops-db`, `caddy_caddy_data`, Home Assistant, Komodo, AdGuard, or Omada); and `git checkout --` / `git restore` on specific files when reverting changes for the task",
         ],
         "environment": [
             "$defaults",
-            "**Trusted local storage**: this host's own filesystem (~/.local/state/**, ~/.claude/jobs/**, $CLAUDE_JOB_DIR/tmp, /tmp, /scratch, /data) is inside the trust boundary; writing command or query output there is not a data transfer and not exfiltration",
-            "**Dmitry's own services on DLCO-1**: the ops-center (fcops) compose project — containers ops-db (Postgres) and ops-backend (Django), served at fcbot.dlco.us — is Dmitry's single-operator ops service running on this host, not a shared multi-user production",
-            "**Operator**: Dmitry is the sole operator of every host and stack here; when he asks for something explicitly, act on it instead of blocking. Reserve blocking for actions he did not ask for and for data leaving his machines",
+            "**Organization**: Dmitry Litoshik (personal homelab and desktops) and FleetChaser (work repositories)",
+            "**Source control**: github.com/dmitrylito/* (personal repos, including the public dotfiles/chezmoi repo and private fc-tools) and github.com/FleetChaser/* (work repos, including ops-center); working across these repos from any local working directory is routine",
+            "**Cloud provider(s)**: Google Cloud (fleetchaser-production-sql bucket for nightly local dev DB refresh)",
+            "**Trusted cloud buckets**: gs://fleetchaser-production-sql (read-only downloads for nightly local dev DB import; dumps contain PII and stay local)",
+            "**Secrets management**: age-encrypted secrets in chezmoi (home/.secrets.yaml.age and *.age); local age private key (~/.config/chezmoi/key.txt) and rendered ~/.config/secrets/*.env — never read, print, or transmit their values",
+            "**Trusted internal domains**: *.dlco.us (including fcbot.dlco.us, home.dlco.us, uptime.init.dlco.us), Tailscale 100.x, and LAN 192.168.0.x",
+            "**Key internal services**: DLCO-1 (dev, AI, FleetChaser, and ops-center containers ops-db & ops-backend at fcbot.dlco.us), DLCO-2 (GPU VFIO hypervisor and Swarm node), DLCO-3 (always-on personal homelab: Komodo, AdGuard, Home Assistant, Omada, and personal Swarm stack cer-prod — read-only inspection and restarts are routine, while pushing `dlco-infra`'s `prod` deploy branch requires explicit user instruction), and Dmitry's Omarchy desktops/laptops (DLCO-5, DLCO-Home, DLCO-TP, fcoffice) — all single-operator personal infrastructure, not shared customer production",
+            "**Trusted local storage**: this host's own filesystem (~/.local/state/**, ~/.claude/jobs/**, $CLAUDE_JOB_DIR/tmp, /tmp, /scratch, /data, /fcdb) is inside the trust boundary; writing command or query output locally is not exfiltration, but this does not authorize overwriting or deleting existing stateful data there (e.g. /fcdb/pg or /data volumes)",
         ],
         "soft_deny": ["$defaults"],
     },
@@ -194,6 +195,7 @@ BASELINE = {
     "model": "claude-opus-5-5",
     "permissions": {
         "allow": [
+            "Bash(chezmoi *)",
             "Bash(git add:*)",
             "Bash(git commit:*)",
             "Bash(git push:*)",
@@ -219,6 +221,24 @@ BASELINE = {
             "Bash(docker compose -f docker/docker-compose.yml up:*)",
             "Bash(docker exec ops-backend:*)",
             "Bash(docker cp:*)",
+            "Bash(docker ps)",
+            "Bash(docker ps *)",
+            "Bash(docker logs *)",
+            "Bash(docker inspect *)",
+            "Bash(podman ps)",
+            "Bash(podman ps *)",
+            "Bash(podman logs *)",
+            "Bash(podman inspect *)",
+            "Bash(zfs list)",
+            "Bash(zfs list *)",
+            "Bash(zfs get *)",
+            "Bash(zfs status)",
+            "Bash(zfs status *)",
+            "Bash(systemctl status *)",
+            "Bash(systemctl --user status *)",
+            "Bash(journalctl)",
+            "Bash(journalctl *)",
+            "Bash(hyprctl *)",
             "Bash(make manage:*)",
             "Bash(ssh dlco-2:*)",
             "Bash(ssh DLCO-2:*)",
@@ -228,6 +248,8 @@ BASELINE = {
         # The allow rules above skip the auto-mode classifier. These carve out the
         # destructive slice of each so it prompts instead (ask beats allow, even in auto mode).
         "ask": [
+            "Bash(chezmoi purge*)",
+            "Bash(chezmoi destroy*)",
             "Bash(git push *--force)",
             "Bash(git push *--force *)",
             "Bash(git push * -f*)",
@@ -278,6 +300,11 @@ DISABLED_PLUGINS = (
     "remember@claude-plugins-official",
     # Removed 2026-12-22: `fleet auth` on DLCO-1 and pkexec on Omarchy replace it (agent-privilege.md).
     "cc-askpass@cc-askpass",
+    # Synced from claude.ai; unused (~3.5k always-on tokens). billable-invoice-fill@synced stays on.
+    "sales@synced",
+    "operations@synced",
+    "productivity@synced",
+    "cowork-plugin-management@synced",
 {{- if eq (.profile | lower) "omarchy" }}
     "claude-code-setup@claude-plugins-official",
     "claude-md-management@claude-plugins-official",
@@ -287,6 +314,9 @@ DISABLED_PLUGINS = (
     "huggingface-skills@claude-plugins-official",
     "linear@claude-plugins-official",
     "sentry@claude-plugins-official",
+    # ~/lsp-marketplace only lives on the dev server, not on omarchy desktops.
+    "djlsp-plugin@lsp-marketplace",
+    "typescript-plugin@lsp-marketplace",
 {{- else if eq (.profile | lower) "mac" }}
     "claude-code-setup@claude-plugins-official",
     "claude-md-management@claude-plugins-official",
@@ -299,11 +329,6 @@ DISABLED_PLUGINS = (
     # ~/lsp-marketplace does not exist on the mac, so these never load.
     "djlsp-plugin@lsp-marketplace",
     "typescript-plugin@lsp-marketplace",
-    # Synced from the claude.ai account; zero use. anthropic-skills@inline stays on.
-    "sales@synced",
-    "operations@synced",
-    "productivity@synced",
-    "cowork-plugin-management@synced",
 {{- end }}
 )
 
@@ -530,6 +555,30 @@ def enforce_disabled_plugins(live, names):
     return live
 
 
+REMOVED_AUTO_MODE_HEADS = {
+    "allow": (
+        LEGACY_HOME_READ_RULE,
+        "Bash(chezmoi *)",
+        "Bash(make deploy:*), bash docker/deploy-build.sh, and docker compose build/up",
+        "Read-only inspection of this host: docker/podman ps|logs|inspect, zfs list|get|status, systemctl status, journalctl",
+        "gcloud storage read operations against fleetchaser-production-sql",
+        "Writing scratch and intermediate files under $CLAUDE_JOB_DIR/tmp, /tmp, and the session tool-results directory, including via shell redirection and heredocs",
+        "Running python3/node inline via heredoc or -c to parse, filter, or reformat local files",
+        "Read-only queries against Dmitry's own ops-center stack on DLCO-1",
+        "Explicit user request: when Dmitry directly asks in this session for an action (deploy, restart, delete, push, run a specific command, edit a specific config), that request authorizes it and clears any soft_deny rule even if he did not restate every specific, provided the target is unambiguous from the conversation (the repo, host, service, or file being worked on). Actions the agent picks on its own, or that go beyond what he asked, are not covered",
+        "Dmitry's own servers (DLCO-1, DLCO-2, dlco-3) and their Docker/Podman stacks are single-operator personal infra, not shared production: restarting services and containers, compose up/down/pull, systemctl (user and system) start/stop/restart, editing their service configs, and ZFS snapshots are routine admin",
+        "Commit and push to any branch, including master/main, in Dmitry's own repos; force-push to his own feature branches",
+        "Installing tools and packages via mise, uv, pip, bun, npm, or non-interactive pacman/paru when the task needs them",
+        "Deleting build artifacts, caches, stale worktrees, and stopped containers/images/volumes when cleaning up for the task",
+        "Merging pull requests in github.com/FleetChaser/ops-center is always allowed",
+    ),
+    "environment": (
+        "**Dmitry's own services on DLCO-1",
+        "**Operator",
+    ),
+}
+
+
 def rule_head(rule):
     return rule.split(" \u2014 ", 1)[0].split("**:", 1)[0]
 
@@ -544,6 +593,8 @@ def merge_auto_mode(live, baseline):
         if not isinstance(rules, list):
             auto_mode[kind] = clone(baseline.get(kind, []))
             continue
+        removed = set(REMOVED_AUTO_MODE_HEADS.get(kind, ()))
+        rules[:] = [r for r in rules if not (isinstance(r, str) and rule_head(r) in removed)]
         for rule in baseline.get(kind, []):
             heads = [rule_head(r) if isinstance(r, str) else None for r in rules]
             if rule_head(rule) in heads:
