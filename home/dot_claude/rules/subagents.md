@@ -23,14 +23,14 @@ Stay inline when no:
 
 ## Make the spawns that pass as cheap as they can be
 
-- **Every Agent spawn passes `effort: "medium"`** — implementers, reviewers, Explore,
-  web-fetch, all of them (Dmitry, 2026-11-12: "medium for all always when it comes to
-  subagents"). Claude Code has no setting for a subagent-only default
-  (`CLAUDE_CODE_EFFORT_LEVEL` would also change the main session), so the parameter is
-  the only lever. Forks ignore it and run at the session's effort.
-- Mechanical location, zero judgement → `lookup` (haiku) only when the user has
+- **Launch every one through `hc`, never the `Agent` or `Workflow` tool** (Dmitry, 2026-12-29).
+  Commands are in shared-global.md, "Herdr runtime (hc)".
+- **Every spawn passes `--effort medium`** — implementers, reviewers, researchers, all of them
+  (Dmitry, 2026-11-12: "medium for all always when it comes to subagents"). The Claude `hc` templates already carry it; pass
+  it yourself with `claude --agent <name>`.
+- Mechanical location, zero judgement → `claude --agent lookup` (haiku) only when the user has
   approved using a cheaper model; otherwise preserve the chosen model quality.
-- Wide read-only exploration where I want the conclusion → `Explore`.
+- Wide read-only exploration where I want the conclusion → the `researcher` template.
 - Reserve main-model-inheriting agents for work that actually needs reasoning.
 - One well-scoped agent beats three overlapping ones. Give each a specific question, not a
   topic, and say what shape the answer should take.

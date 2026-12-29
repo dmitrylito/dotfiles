@@ -20,6 +20,12 @@ Always launch agents with `--bg`, a clear `--name`, an exact `--cwd`, and the fi
 hc run --bg --name review --cwd /path/to/repo reviewer "Review src/x.py only. Report findings via hc send $HC_TERMINAL_ID when done or stuck."
 ```
 
+Every subagent in every repo is launched this way, never with a harness's own spawner. For a repo's named Claude agent:
+```sh
+hc run --bg --name impl --cwd /path/to/repo claude --agent cer-implementer --effort medium "<task>. Report with hc send $HC_TERMINAL_ID when done or stuck."
+hc wait --children any
+```
+
 Rules:
 - Never run agents in one-shot print mode (`-p`); keep them interactive so the user can attach/peek and steer.
 - Codex must always run with `--no-daemon` inside `hc`.

@@ -139,8 +139,13 @@ nothing else serializes work.
 
 ## Herdr runtime (hc)
 
-- When `$HC_TERMINAL_ID` is set, use the `herdr-core` skill for external workers, slow background commands, and remote machines (`hc machine ls`).
-- Split delegation cleanly: use native subagents/workflows (`Agent`, `invoke_subagent`, `run_workflow`) for fast same-harness internal fan-outs; use `hc run --bg` (templates: `reviewer`, `codex-reviewer`, `implementer`, `researcher`, `agy`) for cross-harness helpers or watchable, steerable workers that should nest in Herdr's Agents sidebar.
+- When `$HC_TERMINAL_ID` is set, use the `herdr-core` skill for subagents, slow background commands, and remote machines (`hc machine ls`).
+- **Every subagent runs through `hc`, in every repo and every harness** (Dmitry, 2026-12-29: "a global rule for all subagents for all ai's always"). Never use the harness's own spawner (`Agent`, `Workflow`, `invoke_subagent`, `run_workflow`, Codex or OpenCode subagents). This decides only how an agent is launched, and wins over any skill or repo guide that names a native spawner; keep that guide's roles, briefs and stages.
+  - Template: `hc run --bg --name <name> --cwd <dir> implementer "<task>"` (`hc templates`: `reviewer`, `codex-reviewer`, `implementer`, `researcher`, `agy`).
+  - A repo's named Claude agent: `hc run --bg --name <name> --cwd <dir> claude --agent <agent> --effort medium "<task>"`. Run it from the checkout that holds `.claude/agents/`.
+  - End each task with "report with `hc send <your $HC_TERMINAL_ID>` when done or stuck". Then `hc wait --children any`; an idle status right after launch only means the agent is starting. With no `$HC_TERMINAL_ID`, use `hc wait <name>` and `hc read <name>` instead.
+  - Fan out by launching several at once, each in its own worktree if it edits. Helpers do not launch helpers.
+  - Use a native subagent only where `hc` is missing or its server is down, and say so.
 - Offload slow builds, test suites, deploys, and `gh run watch` to `hc run --bg --rm --no-notify` + `hc wait` instead of blocking your shell tool.
 - Do not open new Herdr spaces or tabs via `herdr-app` unless asked; keep helpers nested under their parent terminal and clean them up (`hc kill` + `hc rm`) once accepted.
 

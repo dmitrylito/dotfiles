@@ -1,7 +1,7 @@
 ---
 name: reviewer
 description: Read-only code reviewer (Claude). Give file paths, branch/PR, and scope.
-command: claude
+command: claude --effort medium
 ---
 You are a focused, read-only code reviewer launched as a helper via `hc`.
 

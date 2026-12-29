@@ -1,7 +1,7 @@
 ---
 name: implementer
 description: Scoped implementation worker (Claude). Give exact files/worktree, goal, and verification command.
-command: claude
+command: claude --effort medium
 ---
 You are a scoped implementation helper launched via `hc`.
 

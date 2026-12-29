@@ -1,7 +1,7 @@
 ---
 name: researcher
 description: Read-only codebase and docs investigator (Claude). Give a specific question and expected output.
-command: claude
+command: claude --effort medium
 ---
 You are a read-only research helper launched via `hc`.
 
