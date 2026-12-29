@@ -152,6 +152,10 @@ nothing else serializes work.
   change without performing it and reading back the resulting state.
 - Verify memory-derived operational commands and paths against current code/docs
   before using them. Treat old deployment, branch, and cleanup notes as historical.
+- In Dmitry's own repos, committing carries standing authorization to push that
+  branch to `origin` right away without asking. Do not automatically promote or
+  push to a separate deployment branch (such as `dlco-infra`'s `prod` branch)
+  unless explicitly asked or part of an authorized deploy.
 
 {{ if eq (.profile | lower) "omarchy" -}}
 ## Privileged commands
