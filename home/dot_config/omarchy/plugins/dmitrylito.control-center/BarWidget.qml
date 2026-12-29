@@ -25,10 +25,10 @@ BarWidget {
   function open() { popupOpen = true }
   function close() { popupOpen = false }
 
-  readonly property color colForeground: Commons.Color.foreground
-  readonly property color colDim: Qt.darker(Commons.Color.foreground, 1.4)
-  readonly property color colBorder: Style.normalBorderFor(Commons.Color.foreground, Commons.Color.accent)
-  readonly property color colSurface: Style.normalFillFor(Commons.Color.foreground, Commons.Color.accent)
+  readonly property color colForeground: Qt.rgba(1, 1, 1, 0.94)
+  readonly property color colDim: Qt.rgba(1, 1, 1, 0.62)
+  readonly property color colBorder: Qt.rgba(1, 1, 1, 0.14)
+  readonly property color colSurface: Qt.rgba(1, 1, 1, 0.08)
   readonly property color colAccent: Commons.Color.accent
   readonly property int cardRadius: Style.cornerRadius
 
@@ -102,6 +102,7 @@ BarWidget {
     // PluginBarApi omits barSizeFor(screen), so on notched displays barThickness
     // falls back to the un-notched barSize while anchorWindow carries the real height.
     gap: Style.gapsOut + Math.max(0, Math.round((popup.barPos === "left" || popup.barPos === "right" ? popup.barW : popup.barH) - popup.barThickness))
+    borderSpec: Border.flat(Qt.rgba(1, 1, 1, 0.16), Math.max(1, Style.normalBorderWidth))
     contentWidth: popup.fittedContentWidth(Style.space(380))
     contentHeight: popup.fittedContentHeight(controls.implicitHeight, Style.space(760))
 
@@ -112,11 +113,17 @@ BarWidget {
       onCloseRequested: root.close()
 
       // KeyboardPanel's BorderSurface card is keyCatcher.parent (contentHolder).parent;
-      // bind its color translucent so Hyprland blurs through the card backdrop.
+      // tint it as smoked grey/black glass so Hyprland frosts the backdrop through it.
       Binding {
         target: keyCatcher.parent ? keyCatcher.parent.parent : null
         property: "color"
-        value: Util.alpha(Commons.Color.popups.background, 0.78)
+        value: Qt.rgba(0.09, 0.09, 0.10, 0.48)
+        when: !!(keyCatcher.parent && keyCatcher.parent.parent)
+      }
+      Binding {
+        target: keyCatcher.parent ? keyCatcher.parent.parent : null
+        property: "fillGradient"
+        value: null
         when: !!(keyCatcher.parent && keyCatcher.parent.parent)
       }
 

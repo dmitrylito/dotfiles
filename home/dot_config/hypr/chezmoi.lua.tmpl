@@ -200,3 +200,28 @@ end
 
 follow_lowest_scale()
 hl.on("monitor.added", follow_lowest_scale)
+
+-- Applied here (after default.hypr.toggles / dock-glassy.lua) so the frosted
+-- blur depth isn't reset to glass.lua's lighter 4px/2-pass defaults.
+hl.config({
+	decoration = {
+		blur = {
+			enabled = true,
+			size = 8,
+			passes = 3,
+			new_optimizations = true,
+			xray = false,
+			contrast = 1.05,
+			brightness = 0.72,
+			noise = 0.02,
+			vibrancy = 0.15,
+			vibrancy_darkness = 0.35,
+		},
+	},
+})
+
+hl.layer_rule({
+	match = { namespace = "^omarchy-keyboard-panel$" },
+	blur = true,
+	ignore_alpha = 0.1,
+})
