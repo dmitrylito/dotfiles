@@ -15,18 +15,19 @@ hc templates
 ```
 Shipped personal templates: `reviewer` (Claude, read-only), `codex-reviewer` (Codex `--no-daemon`, read-only), `implementer` (Claude, scoped work), `researcher` (Claude, read-only), `agy` (Antigravity CLI helper).
 
-Always launch agents with `--bg`, a clear `--name`, an exact `--cwd`, and the first task inline:
+Always launch agents with `--bg`, a `--name` of the form `<what>-<role>`, an exact `--cwd`, and the first task inline:
 ```sh
-hc run --bg --name review --cwd /path/to/repo reviewer "Review src/x.py only. Report findings via hc send $HC_TERMINAL_ID when done or stuck."
+hc run --bg --name x-parser-review --cwd /path/to/repo reviewer "Review src/x.py only. Report findings via hc send $HC_TERMINAL_ID when done or stuck."
 ```
 
 Every subagent in every repo is launched this way, never with a harness's own spawner. For a repo's named Claude agent:
 ```sh
-hc run --bg --name impl --cwd /path/to/repo claude --agent cer-implementer --effort medium "<task>. Report with hc send $HC_TERMINAL_ID when done or stuck."
+hc run --bg --name estimate-pdf-impl --cwd /path/to/repo claude --agent cer-implementer --effort medium "<task>. Report with hc send $HC_TERMINAL_ID when done or stuck."
 hc wait --children any
 ```
 
 Rules:
+- Names must make sense outside your session: `deal-approvals-fix`, `contract-dates-review`. No phase numbers, series letters or bare roles (`g1-impl`, `deal-fix-d`, `review`); give a second helper on the same work a more specific `<what>`.
 - Never run agents in one-shot print mode (`-p`); keep them interactive so the user can attach/peek and steer.
 - Codex must always run with `--no-daemon` inside `hc`.
 - Wait with `hc wait --children all` or `hc wait --children any` (one `hc wait` per tool call — never poll or loop with `sleep`).
