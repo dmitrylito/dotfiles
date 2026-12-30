@@ -81,6 +81,26 @@ fi
 # the interactive feature-selection prompt on a TTY.
 "$MOSHI_HOOK" install </dev/null
 
+# daemon_auto_start=false prevents new Codex background servers, but does not stop
+# one that is already running (which breaks Moshi pane routing).
+CODEX_BIN=""
+for candidate in \
+	"{{ .chezmoi.homeDir }}/.codex/packages/standalone/current/bin/codex" \
+	"{{ .chezmoi.homeDir }}/.local/bin/codex" \
+	"{{ .chezmoi.homeDir }}/.local/share/mise/shims/codex"; do
+	if [ -x "$candidate" ]; then
+		CODEX_BIN="$candidate"
+		break
+	fi
+done
+if [ -z "$CODEX_BIN" ] && command -v codex >/dev/null 2>&1; then
+	CODEX_BIN=$(command -v codex)
+fi
+if [ -n "$CODEX_BIN" ]; then
+	"$CODEX_BIN" app-server daemon disable-remote-control </dev/null >/dev/null 2>&1 || true
+	"$CODEX_BIN" app-server daemon stop </dev/null >/dev/null 2>&1 || true
+fi
+
 if [ "$IS_MAC" = "1" ]; then
 	# Tailscale SSH forwards gateway traffic from root-owned sockets whose UID
 	# macOS hides from non-root pcblist_n lookups; without this localguard drops them.

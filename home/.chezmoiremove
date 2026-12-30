@@ -71,6 +71,8 @@ Library/LaunchAgents/com.dmitrylito.lid-guard.plist
 .config/systemd/user/moshi-reguard.path
 .config/systemd/user/moshi-reguard.service
 .config/systemd/user/paths.target.wants/moshi-reguard.path
+.config/systemd/user/codex-remote.service
+.config/systemd/user/default.target.wants/codex-remote.service
 {{ if and (not .work) (ne .chezmoi.hostname "DLCO-1") }}
 # Moved to the private fc-tools repo, which installs them at these same paths on the work
 # machines and DLCO-1.

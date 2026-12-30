@@ -161,11 +161,13 @@ def validate_case(profile, work, hostname, staged, scratch, base_env, age):
         komodo_env = state[".config/secrets/komodo.env"]["contents"]
         assert "KOMODO_URL=https://komodo.example.invalid" in komodo_env and "KOMODO_API_KEY=validation-only-key" in komodo_env and "KOMODO_API_SECRET=validation-only-secret" in komodo_env and "<no value>" not in komodo_env, label
     assert "docker-appdata/homepage/services.yaml" not in state, label
+    assert ".config/systemd/user/codex-remote.service" not in state, label
     if profile == "server" and hostname != "DLCO-1":
         assert ".codex/config.toml" not in state, label
         assert ".config/carapace/specs" not in state, label
     else:
         codex = tomllib.loads(state[".codex/config.toml"]["contents"])
+        assert codex["features"]["daemon_auto_start"] is False, label
         ops_mcp = codex["mcp_servers"]["ops-center"]
         assert ops_mcp["url"] == "http://127.0.0.1:8052/mcp", label
         assert ops_mcp["enabled"] is True, label
