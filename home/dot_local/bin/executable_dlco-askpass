@@ -9,8 +9,8 @@
 #   SSH_ASKPASS=~/.local/bin/dlco-askpass SSH_ASKPASS_REQUIRE=force ssh-add -t 15m ~/.ssh/id_sudo_ed25519
 #
 # Preconditions:
-#   - Passwordless SSH from DLCO-1 back to $SSH_CLIENT_HOST (e.g. fcoffice, omarchy, macbook)
-#   - zenity on Linux/Omarchy clients, or osascript on macOS clients
+#   - Passwordless SSH from DLCO-1 back to $SSH_CLIENT_HOST (e.g. fcoffice, omarchy, dlco-5, macbook)
+#   - zenity, kdialog, or pinentry-{qt,gnome3,gtk} on Linux/Omarchy clients, or osascript on macOS clients
 
 set -euo pipefail
 
@@ -61,16 +61,28 @@ body_escaped=${body//&/&amp;}
 body_escaped=${body_escaped//</&lt;}
 body_escaped=${body_escaped//>/&gt;}
 
+assuan_escape() {
+  local s="$1"
+  s=${s//%/%25}
+  s=${s//$'\r'/%0D}
+  s=${s//$'\n'/%0A}
+  printf '%s' "$s"
+}
+
 title_b64=$(printf '%s' "$title" | base64 -w0)
 body_b64=$(printf '%s' "$body" | base64 -w0)
 body_esc_b64=$(printf '%s' "$body_escaped" | base64 -w0)
+title_assuan_b64=$(assuan_escape "$title" | base64 -w0)
+body_assuan_b64=$(assuan_escape "$body" | base64 -w0)
 
 ssh -o BatchMode=yes -o ConnectTimeout=5 -T "$client_host" \
-  "sh -s -- '$title_b64' '$body_b64' '$body_esc_b64'" <<'REMOTE_EOF'
+  "sh -s -- '$title_b64' '$body_b64' '$body_esc_b64' '$title_assuan_b64' '$body_assuan_b64'" <<'REMOTE_EOF'
 set -eu
 title=$(printf '%s' "$1" | base64 -d)
 body=$(printf '%s' "$2" | base64 -d)
 body_esc=$(printf '%s' "$3" | base64 -d)
+title_assuan=$(printf '%s' "$4" | base64 -d)
+body_assuan=$(printf '%s' "$5" | base64 -d)
 os=$(uname -s)
 if [ "$os" = "Darwin" ]; then
   exec osascript -e 'on run argv' \
@@ -85,15 +97,62 @@ wl=$(ls "$XDG_RUNTIME_DIR"/wayland-* 2>/dev/null | grep -v '\.lock$' | head -n 1
 if [ -n "$wl" ]; then
   export WAYLAND_DISPLAY=$(basename "$wl")
 fi
+if [ -z "${DISPLAY:-}" ] && [ -S /tmp/.X11-unix/X0 ]; then
+  export DISPLAY=:0
+fi
 if [ -z "${WAYLAND_DISPLAY:-}" ] && [ -z "${DISPLAY:-}" ]; then
   export DISPLAY=:0
+fi
+if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ -S "$XDG_RUNTIME_DIR/bus" ]; then
+  export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
 fi
 if command -v zenity >/dev/null 2>&1; then
   exec zenity --entry --hide-text --width=480 --title="$title" --text="$body_esc" 2>/dev/null
 elif command -v kdialog >/dev/null 2>&1; then
   exec kdialog --title "$title" --password "$body" 2>/dev/null
 else
-  echo "dlco-askpass: neither zenity nor kdialog installed on $(hostname -s)" >&2
-  exit 1
+  pin_bin=""
+  for candidate in pinentry-qt pinentry-gnome3 pinentry-gtk; do
+    if command -v "$candidate" >/dev/null 2>&1; then
+      pin_bin="$candidate"
+      break
+    fi
+  done
+  if [ -z "$pin_bin" ]; then
+    echo "dlco-askpass: no zenity, kdialog, or pinentry GUI installed on $(hostname -s)" >&2
+    exit 1
+  fi
+  if [ -n "${WAYLAND_DISPLAY:-}" ] && [ -z "${QT_QPA_PLATFORM:-}" ]; then
+    export QT_QPA_PLATFORM="wayland;xcb"
+  fi
+  pin_out=$(printf 'SETTITLE %s\nSETDESC %s\nSETPROMPT Password:\nGETPIN\nBYE\n' "$title_assuan" "$body_assuan" | "$pin_bin" -g 2>/dev/null)
+  pin_line=$(printf '%s\n' "$pin_out" | sed -n 's/^D //p' | head -n 1)
+  if [ -z "$pin_line" ] && ! printf '%s\n' "$pin_out" | grep -q '^D '; then
+    exit 1
+  fi
+  printf '%s\n' "$pin_line" | LC_ALL=C awk '{
+    out = ""
+    i = 1
+    n = length($0)
+    while (i <= n) {
+      c = substr($0, i, 1)
+      if (c == "%" && i + 2 <= n) {
+        hex = substr($0, i + 1, 2)
+        if (hex ~ /^[0-9A-Fa-f][0-9A-Fa-f]$/) {
+          val = 0
+          for (j = 1; j <= 2; j++) {
+            d = toupper(substr(hex, j, 1))
+            val = val * 16 + index("0123456789ABCDEF", d) - 1
+          }
+          out = out sprintf("%c", val)
+          i += 3
+          continue
+        }
+      }
+      out = out c
+      i++
+    }
+    printf "%s\n", out
+  }'
 fi
 REMOTE_EOF

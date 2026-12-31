@@ -33,6 +33,7 @@ uv
 voxtype-bin
 wev
 wlr-randr
+zenity
 zsh-autosuggestions
 zsh-completions
 zsh-syntax-highlighting
