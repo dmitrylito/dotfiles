@@ -67,6 +67,7 @@
 .local/share/applications/
 .XCompose
 .config/claude-desktop-flags.conf
+.config/autostart/claude-desktop.desktop
 .local/bin/hypr-testbed
 .local/share/hypr-testbed/
 .local/bin/nautilus
@@ -100,6 +101,7 @@
 .config/opencode/
 .config/ghostty/
 .config/claude-desktop-flags.conf
+.config/autostart/claude-desktop.desktop
 .config/spotify-flags.conf
 .config/mimeapps.list
 # psd replaces ~/.config/chromium with a symlink into RAM; managing any path under it

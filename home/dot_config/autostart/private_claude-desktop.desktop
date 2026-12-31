@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Claude
+# Not /usr/lib/claude-desktop/claude-desktop, which the app writes here itself:
+# it skips the wrapper that adds --password-store=gnome-libsecret.
+Exec=/usr/bin/claude-desktop --startup
+X-GNOME-Autostart-enabled=true
