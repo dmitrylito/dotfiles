@@ -332,11 +332,7 @@ o.bind("RETURN", "Stop dictation", "voxtype record stop", { non_consuming = true
 -- System
 -- ---------------------------------------------------------------------------
 
-{{ if eq (dig "omarchyChannel" "edge" .) "stable" -}}
-o.bind("SUPER + M", "Show key bindings", "omarchy-menu-keybindings")
-{{- else -}}
-o.rebind("SUPER + M", "Show key bindings", "omarchy-menu-keybindings")
-{{- end }}
+o.bind("SUPER + CTRL + M", "Show key bindings", "omarchy-menu-keybindings")
 o.bind("SUPER + CTRL + ALT + L", "Suspend", "systemctl suspend", { locked = true })
 
 -- Dictation keys from before Alt + Space and Right Alt became the defaults.
