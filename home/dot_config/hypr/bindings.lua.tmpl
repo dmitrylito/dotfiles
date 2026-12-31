@@ -18,9 +18,8 @@ local unbinds = {
 	"SUPER + SHIFT + UP",
 	"SUPER + SHIFT + DOWN",
 	"SUPER + CTRL + X",
-{{- if ne .chezmoi.arch "arm64" }}
 	"ALT + Alt_R",
-{{- end }}
+	"ALT + SPACE",
 	"SUPER + J",
 	"SUPER + K",
 	"SUPER + L",
@@ -320,10 +319,14 @@ end
 
 -- A modifier's mask changes between its press and release, so match the keysym
 -- independently of it (same as Omarchy's ALT + Alt_R push-to-talk).
-o.bind("SUPER + Super_L", "Dictation (double-tap Super to start, tap to stop)", dictation_super_tap, {
-	release = true,
-	ignore_mods = true,
-})
+-- non_consuming keeps the modifier release from being swallowed in chords.
+for _, key in ipairs({ "SUPER + Super_L", "SUPER + Super_R" }) do
+	o.bind(key, "Dictation (double-tap Super to start, tap to stop)", dictation_super_tap, {
+		release = true,
+		ignore_mods = true,
+		non_consuming = true,
+	})
+end
 {{- if not $superwhisper }}
 o.bind("RETURN", "Stop dictation", "voxtype record stop", { non_consuming = true }) -- re-added after omarchy's region picker tears down; see chezmoi.lua
 {{- end }}
@@ -334,9 +337,3 @@ o.bind("RETURN", "Stop dictation", "voxtype record stop", { non_consuming = true
 
 o.bind("SUPER + CTRL + M", "Show key bindings", "omarchy-menu-keybindings")
 o.bind("SUPER + CTRL + ALT + L", "Suspend", "systemctl suspend", { locked = true })
-
--- Dictation keys from before Alt + Space and Right Alt became the defaults.
--- Remove these lines to give the keys back to applications.
-if o.dictation_installed and o.dictation_installed() then
-  o.bind_hold("F9", "Start dictation (push-to-talk)", "omarchy-dictation start", "Stop dictation (push-to-talk)", "omarchy-dictation stop")
-end
