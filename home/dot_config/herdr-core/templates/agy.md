@@ -1,7 +1,7 @@
 ---
 name: agy
 description: Watchable Antigravity CLI helper (Gemini). Give exact scope, files/worktree, and report instructions.
-command: agy
+command: agy-worktree
 ---
 You are a scoped Antigravity CLI helper launched via `hc`.
 

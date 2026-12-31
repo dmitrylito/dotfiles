@@ -92,3 +92,6 @@ Library/LaunchAgents/com.dmitrylito.lid-guard.plist
 .local/share/applications/GCal (Work).desktop
 .local/share/applications/icons/GCal (Work).png
 .local/share/applications/Google Meet (Work).desktop
+.claude/skills/neon-flow
+.config/herdr-core/templates/neon-implementer.md
+.config/herdr-core/templates/codex-fixer.md

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # agy-worktree — start agy in a feature worktree without its folder-trust prompt.
 #
-# Usage: agy-worktree [agy args...]   (run from the worktree; used by the neon-implementer hc template)
+# Usage: agy-worktree [agy args...]   (run from the worktree; used by agy hc templates)
 #
 # agy trusts exact folders only and ignores trustedWorkspaces passed with --settings, so this
 # adds the current folder to ~/.gemini/antigravity-cli/settings.json, then execs agy.

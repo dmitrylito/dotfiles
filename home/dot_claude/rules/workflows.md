@@ -22,5 +22,6 @@ Keep the repo's own process: worktree per phase, the repo's named agents
 an independent reviewer before merge, and fixes to a fresh implementer. Helpers never merge or
 deploy unless the repo's guide already authorizes it.
 
-When he asks for the "neon flow" (agy Neon on high implements, Codex reviews and fixes), use the
-`neon-flow` skill; its roles and effort replace the ones above for that task.
+When he asks for the "feature flow" or "agy orchestrator flow" (`agy` Orchestrator dispatches `agy`
+helpers through `hc`), use the `feature-flow` skill; its roles and effort replace the ones above
+for that task.

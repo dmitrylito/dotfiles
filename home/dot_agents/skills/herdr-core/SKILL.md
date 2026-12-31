@@ -13,7 +13,7 @@ Check available templates first (`~/.config/herdr-core/templates/*.md`):
 ```sh
 hc templates
 ```
-Shipped personal templates: `reviewer` (Claude, read-only), `codex-reviewer` (Codex `--no-daemon`, read-only), `implementer` (Claude, scoped work), `researcher` (Claude, read-only), `agy` (Antigravity CLI helper).
+Shipped personal templates: `agy`, `agy-scout`, `agy-implementer`, `agy-orch`, `agy-reviewer`, `reviewer` (Claude, read-only), `codex-reviewer` (Codex `--no-daemon`, read-only), `cer-reviewer` (Codex, `cer-backend` read-only), `implementer` (Claude, scoped work), `researcher` (Claude, read-only).
 
 Always launch agents with `--bg`, a `--name` of the form `<what>-<role>`, an exact `--cwd`, and the first task inline:
 ```sh
