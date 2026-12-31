@@ -1,3 +1,7 @@
+---
+trigger: model_decision
+description: "Testing Hyprland or omarchy shell changes — must use hypr-testbed, never the live session."
+---
 # Test Hyprland in the testbed, never in Dmitry's session
 
 Anything that opens, moves, resizes or focuses a window, changes a workspace, or

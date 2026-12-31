@@ -1,0 +1,31 @@
+#!/usr/bin/env python3
+# modify_private_config.json — disables unused built-in Antigravity plugins
+# (swarm) while preserving userSettings and other keys in ~/.gemini/config/config.json.
+#
+# Usage: executed by chezmoi on `apply`; reads the current target on stdin and writes the
+#        merged JSON to stdout. Empty stdin yields just the enforced plugin state.
+#
+# Preconditions: python3.
+
+import json
+import sys
+
+raw = sys.stdin.read()
+try:
+    data = json.loads(raw) if raw.strip() else {}
+    if not isinstance(data, dict):
+        data = {}
+except json.JSONDecodeError:
+    data = {}
+
+plugins = data.get("plugins")
+if not isinstance(plugins, dict):
+    plugins = {}
+swarm = plugins.get("swarm")
+if not isinstance(swarm, dict):
+    swarm = {}
+swarm["enabled"] = False
+plugins["swarm"] = swarm
+data["plugins"] = plugins
+
+sys.stdout.write(json.dumps(data, indent=2, sort_keys=True, ensure_ascii=False) + "\n")

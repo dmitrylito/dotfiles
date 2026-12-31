@@ -1,9 +1,12 @@
 ---
+trigger: glob
+globs: "**/*.py, **/pyproject.toml, **/uv.lock, **/requirements*.txt"
 paths: ["**/*.py", "**/pyproject.toml", "**/uv.lock", "**/requirements*.txt"]
+description: "Python tooling rules: use uv, never pip."
 ---
 # Python — use uv, never pip
 
-Use `uv` for all Python projects — never `pip` (a repo's own CLAUDE.md/tooling wins if it says otherwise):
+Use `uv` for all Python projects — never `pip` (a repo's own AGENTS.md/tooling wins if it says otherwise):
 
 - Never `pip`: no `pip install`, `pip freeze`, or `python -m pip`. Use the `uv` equivalents.
 - Dependencies: add/remove with `uv add` / `uv remove`; install/sync from lockfile with

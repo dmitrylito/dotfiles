@@ -9,22 +9,22 @@ description: Use `hc` (herdr-core) and `herdr-app` to run persistent background 
 
 ## 1. Spawn watchable, steerable helper agents (`hc`)
 
-Check available templates first (`~/.config/herdr-core/templates/*.md`):
+Check available templates first (`~/.config/herdr-core/templates/*.md`, backed by `~/.agents/roles/`):
 ```sh
 hc templates
 ```
-Shipped personal templates: `agy`, `agy-scout`, `agy-implementer`, `agy-orch`, `agy-reviewer`, `reviewer` (Claude, read-only), `codex-reviewer` (Codex `--no-daemon`, read-only), `cer-reviewer` (Codex, `cer-backend` read-only), `implementer` (Claude, scoped work), `researcher` (Claude, read-only).
+Shipped global templates:
+- `scout` — Gemini Helium high (`agy-worktree`), read-only exploration, research, and audits.
+- `implementer` — Claude Sonnet medium (`claude`), scoped implementation and fresh bug fixes.
+- `reviewer` — Codex `gpt-6.2-sol` medium (`codex --no-daemon`), independent cross-model read-only audit.
+- `orch` — `agy` Orchestrator (Neon) (`agy-worktree`), escape hatch for complex multi-file phases.
 
 Always launch agents with `--bg`, a `--name` of the form `<what>-<role>`, an exact `--cwd`, and the first task inline:
 ```sh
 hc run --bg --name x-parser-review --cwd /path/to/repo reviewer "Review src/x.py only. Report findings via hc send $HC_TERMINAL_ID when done or stuck."
 ```
 
-Every subagent in every repo is launched this way, never with a harness's own spawner. For a repo's named Claude agent:
-```sh
-hc run --bg --name estimate-pdf-impl --cwd /path/to/repo claude --agent cer-implementer --effort medium "<task>. Report with hc send $HC_TERMINAL_ID when done or stuck."
-hc wait --children any
-```
+Every subagent in every repo is launched this way, never with a harness's own spawner. Repo-specific checklists live in each repo's `AGENTS.md`, which every worker reads first.
 
 Rules:
 - Names must make sense outside your session: `deal-approvals-fix`, `contract-dates-review`. No phase numbers, series letters or bare roles (`g1-impl`, `deal-fix-d`, `review`); give a second helper on the same work a more specific `<what>`.

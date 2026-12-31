@@ -78,12 +78,17 @@ editing the machinery:
 
 ## Shared global agent instructions
 
-Universal policy lives in `home/.chezmoitemplates/agent-rules.md`; shared code style
-lives in `home/.chezmoitemplates/agent-code-style.md`. Chezmoi renders these into
-`~/.codex/AGENTS.md` and Claude's auto-loaded `~/.claude/rules/` files. Edit
-the shared templates to update both tools, then preview/apply the affected
-targets and verify content equality. Keep tool-specific memory, permission,
-model, hook, and documentation-tool settings in their own adapters.
+Canonical universal rules live in `home/dot_agents/rules/` (with shared template
+bodies in `home/.chezmoitemplates/agent-{rules,code-style,system}.md`); canonical
+worker roles live in `home/dot_agents/roles/` and render into the 4 global
+`herdr-core` templates (`scout`, `implementer`, `reviewer`, `orch`). Claude Code
+symlinks `~/.claude/rules/*.md` to `~/.agents/rules/*.md`; Antigravity loads
+`~/.agents/rules/` and `~/.agents/skills/` via `~/.gemini/config/{rules,skills}.json`;
+Codex and OpenCode render the same sources into `~/.codex/AGENTS.md` and
+`~/.config/opencode/AGENTS.md` with YAML frontmatter stripped. Edit the canonical
+sources, then preview/apply the affected targets and verify content equality.
+Keep tool-specific memory, permission, model, hook, and documentation-tool settings
+in their own adapters.
 
 These are instruction policies, not a new job runner or enforcing hook.
 Long-running tasks must implement the documented logs and completion markers.

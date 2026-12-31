@@ -154,12 +154,34 @@ def validate_case(profile, work, hostname, staged, scratch, base_env, age):
         ".zsh/completions/_fleet",
         ".agents/skills/dlco-fleet/SKILL.md",
         ".claude/skills/dlco-fleet",
-        ".gemini/config/skills/dlco-fleet",
+        ".codex/skills/dlco-fleet",
     ):
         assert (target in state) == is_dlco1, f"{label}: {target}"
     if is_dlco1:
         komodo_env = state[".config/secrets/komodo.env"]["contents"]
         assert "KOMODO_URL=https://komodo.example.invalid" in komodo_env and "KOMODO_API_KEY=validation-only-key" in komodo_env and "KOMODO_API_SECRET=validation-only-secret" in komodo_env and "<no value>" not in komodo_env, label
+    for name, entry in state.items():
+        if name.startswith(".agents/rules/") and name.endswith(".md"):
+            contents = entry["contents"]
+            assert contents.startswith("---\ntrigger:"), f"{label}: {name} missing trigger frontmatter"
+            assert len(contents.encode("utf-8")) < 24000, f"{label}: {name} exceeds 24KB"
+    assert (".agents/rules/hyprland.md" in state) == (profile == "omarchy"), f"{label}: .agents/rules/hyprland.md"
+    assert (".claude/rules/hyprland.md" in state) == (profile == "omarchy"), f"{label}: .claude/rules/hyprland.md"
+    assert (".gemini/config/config.json" in state) == (not debug), f"{label}: config.json"
+    assert (".gemini/config/rules.json" in state) == (not debug), f"{label}: rules.json"
+    assert (".gemini/config/skills.json" in state) == (not debug), f"{label}: skills.json"
+    if not debug:
+        agy_cfg = json.loads(state[".gemini/config/config.json"]["contents"])
+        assert agy_cfg["plugins"]["swarm"]["enabled"] is False, f"{label}: agy swarm"
+        rules_cfg = json.loads(state[".gemini/config/rules.json"]["contents"])
+        skills_cfg = json.loads(state[".gemini/config/skills.json"]["contents"])
+        assert rules_cfg == {"entries": [{"path": f"{home}/.agents/rules"}]}, f"{label}: rules.json"
+        assert skills_cfg == {"entries": [{"path": f"{home}/.agents/skills"}]}, f"{label}: skills.json"
+    assert ".gemini/config/agents/implementer.md" not in state, f"{label}: stale agy agent"
+    assert ".config/herdr-core/templates/agy.md" not in state, f"{label}: stale agy template"
+    for tmpl in ("scout", "implementer", "reviewer", "orch"):
+        key = f".config/herdr-core/templates/{tmpl}.md"
+        assert key in state and state[key]["contents"].strip(), f"{label}: {key}"
     assert "docker-appdata/homepage/services.yaml" not in state, label
     assert ".config/systemd/user/codex-remote.service" not in state, label
     if profile == "server" and hostname != "DLCO-1":
@@ -168,11 +190,34 @@ def validate_case(profile, work, hostname, staged, scratch, base_env, age):
     else:
         codex = tomllib.loads(state[".codex/config.toml"]["contents"])
         assert codex["features"]["daemon_auto_start"] is False, label
+        assert codex["project_doc_max_bytes"] == 65536, label
+        for plugin in (
+            "github@openai-curated",
+            "slack@openai-curated",
+            "sites@openai-bundled",
+            "code-simplifier@claude-plugins-official",
+        ):
+            assert codex["plugins"][plugin]["enabled"] is False, f"{label}: codex plugin {plugin}"
+        assert "browser@openai-bundled" not in codex["plugins"], label
+        assert "pdf@openai-primary-runtime" not in codex["plugins"], label
+        codex_agents = state[".codex/AGENTS.md"]["contents"]
+        assert "# Say it plainly" in codex_agents and "# Build features" in codex_agents, label
+        assert "trigger:" not in codex_agents, label
         ops_mcp = codex["mcp_servers"]["ops-center"]
         assert ops_mcp["url"] == "http://127.0.0.1:8052/mcp", label
         assert ops_mcp["enabled"] is True, label
         assert ops_mcp["http_headers"]["Authorization"] == "Bearer validation-only-ops-token", label
     settings = json.loads(state[".claude/settings.json"]["contents"])
+    assert settings["env"]["CLAUDE_CODE_SUBAGENT_MODEL"] == "sonnet", label
+    for plugin in (
+        "security-guidance@claude-plugins-official",
+        "code-simplifier@claude-plugins-official",
+        "github@claude-plugins-official",
+        "linear@claude-plugins-official",
+        "sentry@claude-plugins-official",
+    ):
+        assert settings["enabledPlugins"][plugin] is False, f"{label}: claude plugin {plugin}"
+    assert settings["enabledPlugins"]["pyright-lsp@claude-plugins-official"] is True, label
     assert any(f"under {home} with" in rule for rule in settings["autoMode"]["allow"]), label
     hook_modifier = run(
         command + ["execute-template"], env, home,

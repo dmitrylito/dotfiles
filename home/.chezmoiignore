@@ -42,6 +42,7 @@
 {{ end }}
 
 {{ if ne $profile "omarchy" }}
+.agents/rules/hyprland.md
 .claude/rules/hyprland.md
 .config/gtk-3.0/settings.ini
 .config/hypr/
@@ -87,6 +88,9 @@
 .config/systemd/user/moshi-transcript-repair.service
 .config/systemd/user/moshi-transcript-repair.timer
 .gemini/config/skills/moshi-visuals
+.gemini/config/config.json
+.gemini/config/rules.json
+.gemini/config/skills.json
 .gemini/config/agents/
 .gemini/config/hooks/
 .gemini/config/hooks.json
@@ -274,7 +278,7 @@ docker-appdata/
 .config/systemd/user/timers.target.wants/dlco3-offhost-backup.timer
 .agents/skills/dlco-fleet/
 .claude/skills/dlco-fleet
-.gemini/config/skills/dlco-fleet
+.codex/skills/dlco-fleet
 {{ end }}
 {{ if ne .chezmoi.hostname "DLCO-3" }}
 .chezmoiscripts/executable_sync-media-homepage.sh

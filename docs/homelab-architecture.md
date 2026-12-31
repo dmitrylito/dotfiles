@@ -87,8 +87,8 @@ across all nodes 2026-12-21.
   playbooks live in `~/Projects/dlco-infra/ansible/` and run from `DLCO-1`
   (preview with `--check --diff` first).
 - **`dlco-fleet` skill:** `~/.agents/skills/dlco-fleet/SKILL.md` (linked into
-  Claude and Gemini skill dirs on `DLCO-1`) captures the 4-plane routing table
-  and fleet safety invariants.
+  Claude and Codex skill dirs and loaded by Antigravity via `skills.json` on
+  `DLCO-1`) captures the 4-plane routing table and fleet safety invariants.
 
 ## Service placement
 

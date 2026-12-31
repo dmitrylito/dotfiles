@@ -121,23 +121,13 @@ BASELINE = {
     "awaySummaryEnabled": False,
     "effortLevel": "high",
     "enabledPlugins": {
-        "claude-code-setup@claude-plugins-official": True,
-        "claude-md-management@claude-plugins-official": True,
-        "code-simplifier@claude-plugins-official": True,
-        "commit-commands@claude-plugins-official": True,
         "djlsp-plugin@lsp-marketplace": True,
-        "frontend-design@claude-plugins-official": True,
-        "github@claude-plugins-official": True,
-        "huggingface-skills@claude-plugins-official": True,
-        "linear@claude-plugins-official": True,
         "pyright-lsp@claude-plugins-official": True,
-        "security-guidance@claude-plugins-official": True,
-        "sentry@claude-plugins-official": True,
         "typescript-plugin@lsp-marketplace": True,
     },
     "env": {
         "CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY": "1",
-        "CLAUDE_CODE_SUBAGENT_MODEL": "opus",
+        "CLAUDE_CODE_SUBAGENT_MODEL": "sonnet",
     },
     "modelSettings": {
         "claude-fable-5-1": {"effortLevel": "medium"},
@@ -305,27 +295,23 @@ DISABLED_PLUGINS = (
     "operations@synced",
     "productivity@synced",
     "cowork-plugin-management@synced",
-{{- if eq (.profile | lower) "omarchy" }}
+    # Disabled globally 2026-12-31 to cut startup context and hidden Opus review calls.
     "claude-code-setup@claude-plugins-official",
     "claude-md-management@claude-plugins-official",
     "code-simplifier@claude-plugins-official",
     "commit-commands@claude-plugins-official",
+    "context7@claude-plugins-official",
     "frontend-design@claude-plugins-official",
+    "github@claude-plugins-official",
     "huggingface-skills@claude-plugins-official",
     "linear@claude-plugins-official",
+    "security-guidance@claude-plugins-official",
     "sentry@claude-plugins-official",
+{{- if eq (.profile | lower) "omarchy" }}
     # ~/lsp-marketplace only lives on the dev server, not on omarchy desktops.
     "djlsp-plugin@lsp-marketplace",
     "typescript-plugin@lsp-marketplace",
 {{- else if eq (.profile | lower) "mac" }}
-    "claude-code-setup@claude-plugins-official",
-    "claude-md-management@claude-plugins-official",
-    "code-simplifier@claude-plugins-official",
-    "commit-commands@claude-plugins-official",
-    "frontend-design@claude-plugins-official",
-    "huggingface-skills@claude-plugins-official",
-    "linear@claude-plugins-official",
-    "sentry@claude-plugins-official",
     # ~/lsp-marketplace does not exist on the mac, so these never load.
     "djlsp-plugin@lsp-marketplace",
     "typescript-plugin@lsp-marketplace",
@@ -641,6 +627,9 @@ enforce_nvim_follow_hooks(current["hooks"])
 enforce_worktree_hooks(current["hooks"])
 strip_legacy_herdr_hooks(current["hooks"])
 enforce_scalars(current, ENFORCED_SCALARS)
+if not isinstance(current.get("env"), dict):
+    current["env"] = {}
+current["env"]["CLAUDE_CODE_SUBAGENT_MODEL"] = "sonnet"
 remove_keys(current, REMOVED_KEYS)
 enforce_disabled_plugins(current, DISABLED_PLUGINS)
 enforce_allow(current, BASELINE["permissions"])

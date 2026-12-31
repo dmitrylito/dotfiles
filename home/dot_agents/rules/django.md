@@ -1,5 +1,8 @@
 ---
+trigger: glob
+globs: "**/models.py, **/views.py, **/admin.py, **/tasks.py, **/api.py, **/serializers.py, **/services/**, **/management/commands/**, **/urls.py"
 paths: ["**/models.py", "**/views.py", "**/admin.py", "**/tasks.py", "**/api.py", "**/serializers.py", "**/services/**", "**/management/commands/**", "**/urls.py"]
+description: "Django architecture: thin entry points, services layer."
 ---
 # Django architecture — thin entry points, class-driven services
 
@@ -15,4 +18,4 @@ paths: ["**/models.py", "**/views.py", "**/admin.py", "**/tasks.py", "**/api.py"
 - Models hold data shape and simple domain invariants; querying beyond trivial lookups
   belongs in managers/querysets or services, not sprinkled through views.
 - The repos differ on queue (NSQ in backend, Celery in ops-center) and test runner —
-  check the repo's CLAUDE.md before assuming either.
+  check the repo's AGENTS.md before assuming either.

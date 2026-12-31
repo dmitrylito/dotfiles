@@ -1,3 +1,7 @@
+---
+trigger: always_on
+description: "Dmitry leads decisions: advise once with measurements and one recommendation, then execute."
+---
 # Dmitry leads the decisions — advise once, then execute
 
 Learned on the 2026-08 ops-center Qwen migration: sessions that kept re-asserting

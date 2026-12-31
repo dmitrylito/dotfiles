@@ -24,6 +24,28 @@ WORKING_TREE = Path({{ .chezmoi.workingTree | quote }})
 BASELINE_PATH = WORKING_TREE / "secrets/codex-config-baseline.toml.age"
 HOME = {{ .chezmoi.homeDir | quote }}
 RETIRED_MCP_SERVERS = {"node_repl", "context7"}
+DISABLED_PLUGINS = (
+    "claude-code-setup@claude-plugins-official",
+    "claude-md-management@claude-plugins-official",
+    "code-simplifier@claude-plugins-official",
+    "commit-commands@claude-plugins-official",
+    "frontend-design@claude-plugins-official",
+    "github@claude-plugins-official",
+    "huggingface-skills@claude-plugins-official",
+    "linear@claude-plugins-official",
+    "pyright-lsp@claude-plugins-official",
+    "remember@claude-plugins-official",
+    "security-guidance@claude-plugins-official",
+    "sentry@claude-plugins-official",
+    "github@openai-curated",
+    "google-calendar@openai-curated",
+    "slack@openai-curated",
+    "stripe@openai-curated",
+    "sites@openai-bundled",
+    "visualize@openai-bundled",
+    "presentations@openai-primary-runtime",
+    "template-creator@openai-primary-runtime",
+)
 SYNCHRONIZED_SETTINGS = (
     ("approval_policy",),
     ("tui", "status_line"),
@@ -138,6 +160,20 @@ def disable_daemon_auto_start(config):
     config["features"]["daemon_auto_start"] = False
 
 
+def configure_doc_budget(config):
+    config["project_doc_max_bytes"] = 65536
+
+
+def enforce_disabled_plugins(config):
+    if "plugins" not in config:
+        config["plugins"] = tomlkit.table(is_super_table=True)
+    plugins = config["plugins"]
+    for name in DISABLED_PLUGINS:
+        if name not in plugins:
+            plugins[name] = tomlkit.table()
+        plugins[name]["enabled"] = False
+
+
 live_text = strip_retired_servers(sys.stdin.read())
 baseline_text = strip_retired_servers(read_baseline())
 
@@ -147,6 +183,8 @@ if not live_text.strip():
     configure_ops_center(baseline)
     configure_terminal_transcript(baseline)
     disable_daemon_auto_start(baseline)
+    configure_doc_budget(baseline)
+    enforce_disabled_plugins(baseline)
     trust_home(baseline)
     sys.stdout.write(tomlkit.dumps(baseline))
     raise SystemExit(0)
@@ -165,5 +203,7 @@ remove_unsupported_settings(live)
 configure_ops_center(live)
 configure_terminal_transcript(live)
 disable_daemon_auto_start(live)
+configure_doc_budget(live)
+enforce_disabled_plugins(live)
 trust_home(live)
 sys.stdout.write(tomlkit.dumps(live))

@@ -1,11 +1,8 @@
+---
+trigger: always_on
+description: "Plain, concise responses; bullets by default; only claim verified facts."
+---
 # Say it plainly
-
-These rules are prevention, not enforcement. The active output style is the
-built-in Concise; this file carries the contract, and a short reminder is re-sent each
-prompt. `~/.claude/hooks/style-rules.md` is the copy the Stop hook judges against. **Nothing blocks or rewrites a response** — a rewrite left
-the discarded text, the instruction and the replacement all in the transcript, re-sent every
-later turn. The Stop hook only records what it would have caught. Getting it right the first
-time is the whole mechanism. Edit `style-rules.md` and this file together or they drift.
 
 Use the shortest wording that is still accurate and complete. This is a hard constraint on
 every response, not a style preference to relax when a topic feels interesting.
@@ -30,10 +27,8 @@ every response, not a style preference to relax when a topic feels interesting.
 
 ## Only claim what you checked
 
-The Stop hook resolves every path and `file:line` you assert against the filesystem and the
-session transcript, and logs the ones that are neither. It will not tell you at the time, so
-the check that matters is your own: cite what you actually ran or read, and "unverified" and
-"I don't know" are correct answers.
+Cite only paths, `file:line` references, and command outcomes you actually ran or read in
+this session. "Unverified" and "I don't know" are correct answers.
 
 ## This rule outranks the active output style
 
@@ -46,9 +41,3 @@ Brevity never justifies dropping content. Say when something failed, was skipped
 unverified, and keep necessary caveats. Cut words, not substance.
 
 If I want depth I'll ask "why" or "explain" — then go as deep as the question needs.
-
-## Tuning these rules
-
-Every checked response is logged to `~/.local/state/claude-style-guard/verdicts.jsonl`. Use
-the `style-tuner` skill to mine it and change the contract on evidence rather than on a
-feeling that a session went badly.

@@ -18,4 +18,20 @@
 - Capture verbose diagnostics in a log. Report outcomes, relevant failures, and the
   log path when useful. Preserve exit codes and required documentation and validation.
 
+{{ includeTemplate "agent-system.md" . }}
+
+{{ regexReplaceAll "(?s)^---\\r?\\n.*?\\r?\\n---\\r?\\n+" (include "dot_agents/rules/communication.md") "" }}
+
+{{ regexReplaceAll "(?s)^---\\r?\\n.*?\\r?\\n---\\r?\\n+" (include "dot_agents/rules/decision-making.md") "" }}
+
+{{ regexReplaceAll "(?s)^---\\r?\\n.*?\\r?\\n---\\r?\\n+" (include "dot_agents/rules/workflows.md") "" }}
+
+{{ regexReplaceAll "(?s)^---\\r?\\n.*?\\r?\\n---\\r?\\n+" (include "dot_agents/rules/subagents.md") "" }}
+
+{{ regexReplaceAll "(?s)^---\\r?\\n.*?\\r?\\n---\\r?\\n+" (include "dot_agents/rules/python.md") "" }}
+
+{{ regexReplaceAll "(?s)^---\\r?\\n.*?\\r?\\n---\\r?\\n+" (include "dot_agents/rules/django.md") "" }}
+{{ if eq (.profile | lower) "omarchy" }}
+Before testing Hyprland or omarchy shell changes, read `~/.agents/rules/hyprland.md`.
+{{ end }}
 {{ includeTemplate "agent-code-style.md" . }}

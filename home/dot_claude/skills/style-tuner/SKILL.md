@@ -42,7 +42,7 @@ are justified by counts, not by an impression of how a session felt.
 - Enforced wording, banned words, per-response shape → `home/dot_claude/hooks/style-rules.md`
 - Detection logic, thresholds, new checks → `home/dot_claude/hooks/executable_style-guard.py`
 - The prose version Dmitry reads, and anything about how to work rather than how to write →
-  `home/dot_claude/rules/communication.md`
+  `home/dot_agents/rules/communication.md`
 - Orientation only, never rules → `home/dot_claude/CLAUDE.md.tmpl`
 
 `style-rules.md` and `rules/communication.md` say overlapping things on purpose and drift

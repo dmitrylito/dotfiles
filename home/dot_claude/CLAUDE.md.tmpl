@@ -4,7 +4,11 @@ Orientation, host facts, and how I like to work are in `~/AGENTS.md` (chezmoi `A
 which every session under `~` loads through the `~/CLAUDE.md` symlink. This file holds only what is
 Claude-specific.
 
-- Behavioral rules live in `~/.claude/rules/` and load automatically (`python` and `django`
-  only when matching files are touched). Do not duplicate them here or in any `AGENTS.md`.
+- Universal rules live in `~/.agents/rules/` and are symlinked into `~/.claude/rules/`
+  (`python` and `django` load only when matching files are touched). Do not duplicate them here or
+  in any `AGENTS.md`.
+- `~/.claude/hooks/style-guard.py` observes responses on Stop against
+  `~/.claude/hooks/style-rules.md` (logging to `~/.local/state/claude-style-guard/verdicts.jsonl`,
+  never blocking). Keep `style-rules.md` and `~/.agents/rules/communication.md` aligned; tune with
+  the `style-tuner` skill.
 - Persistent facts about me and my projects → auto memory (`MEMORY.md` index).
-- Tuning how you write → the `style-tuner` skill, driven by the style-guard verdict log.
