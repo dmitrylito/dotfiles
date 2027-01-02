@@ -38,8 +38,11 @@ if command -v tailscale >/dev/null 2>&1; then
   while read -r ip; do
     name=$(tailscale whois "$ip" 2>/dev/null | sed -n 's/^ *Name: *\([^.]*\).*/\1/p' | head -n 1 || true)
     [[ -n "$name" ]] && wanted+=("$name")
-  done < <(pgrep -af 'be-child ssh .*herdr-core' 2>/dev/null \
-    | grep -oP 'remote-ip=\K[0-9.]+' | sort -u || true)
+  # Herdr clients arrive over Tailscale SSH (:22) or OpenSSH (:2222); the client IP is only
+  # reliable from each `herdr-core connect` process's own SSH_CONNECTION.
+  done < <(for p in $(pgrep -f 'herdr-core connect' 2>/dev/null); do
+      tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | sed -n 's/^SSH_CONNECTION=\([^ ]*\) .*/\1/p'
+    done | sort -u)
 fi
 
 declare -A seen=()
