@@ -173,39 +173,48 @@ else
   }'
 fi
 }
-# stdin stays open while the local askpass waits; EOF means another client answered.
-exec 4<&0
+# The pid file lets the local side close this popup once another client has answered.
+pidfile="${TMPDIR:-/tmp}/$0.pid"
 ( ask ) </dev/null &
 dpid=$!
-( cat >/dev/null 2>&1; pkill -P "$dpid" 2>/dev/null; kill "$dpid" 2>/dev/null ) <&4 >/dev/null 2>&1 &
-wpid=$!
+echo "$dpid" > "$pidfile"
 rc=0
 wait "$dpid" || rc=$?
-pkill -P "$wpid" 2>/dev/null || true
-kill "$wpid" 2>/dev/null || true
+rm -f "$pidfile"
 exit "$rc"
 REMOTE_EOF
 )
 remote_b64=$(printf '%s' "$remote_script" | base64 -w0)
 
 tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
-mkfifo "$tmp/hold"
-exec 3<>"$tmp/hold"
-
+token="dlco-askpass-$$-$RANDOM"
 pids=()
-for h in "${clients[@]}"; do
-  (
-    exec 3>&-
+
+# Runs on every exit. Background ssh jobs must never keep our stdout (the caller's pipe) open,
+# and neither Tailscale SSH nor OpenSSH stops the remote popup when the client goes away, so
+# the other clients' popups are closed explicitly through their pid files.
+cleanup() {
+  local pid h
+  for pid in "${!host_of[@]}"; do
+    h="${host_of[$pid]}"
     ssh -o BatchMode=yes -o ConnectTimeout=5 -T "$h" \
-      "sh -c \"\$(printf '%s' '$remote_b64' | base64 -d)\" dlco-askpass '$title_b64' '$body_b64' '$body_esc_b64' '$title_assuan_b64' '$body_assuan_b64'" \
-      <"$tmp/hold" >"$tmp/$h.out" 2>"$tmp/$h.err"
-  ) &
+      "f=\"\${TMPDIR:-/tmp}/$token.pid\"; [ -r \"\$f\" ] && p=\$(cat \"\$f\") && { pkill -KILL -P \"\$p\"; kill -KILL \"\$p\"; rm -f \"\$f\"; }; true" \
+      </dev/null >/dev/null 2>&1 &
+    disown
+  done
+  rm -rf "$tmp"
+}
+declare -A host_of=()
+trap cleanup EXIT
+
+for h in "${clients[@]}"; do
+  ssh -o BatchMode=yes -o ConnectTimeout=5 -T "$h" \
+    "sh -c \"\$(printf '%s' '$remote_b64' | base64 -d)\" $token '$title_b64' '$body_b64' '$body_esc_b64' '$title_assuan_b64' '$body_assuan_b64'" \
+    </dev/null >"$tmp/$h.out" 2>"$tmp/$h.err" &
   pids+=("$!")
+  host_of[$!]="$h"
 done
 
-declare -A host_of=()
-for i in "${!pids[@]}"; do host_of[${pids[$i]}]="${clients[$i]}"; done
 while (( ${#host_of[@]} > 0 )); do
   rc=0
   done_pid=""
